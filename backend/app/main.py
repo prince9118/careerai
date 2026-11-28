@@ -8,7 +8,13 @@ from sqlalchemy import text
 
 from app.core.config import Settings, settings
 from app.core.db import engine
-from app.core.email import ConsoleEmailSender, EmailSender, MemoryEmailSender, SMTPEmailSender
+from app.core.email import (
+    ConsoleEmailSender,
+    EmailSender,
+    MemoryEmailSender,
+    ResendEmailSender,
+    SMTPEmailSender,
+)
 from app.core.errors import install_error_handlers
 from app.core.rate_limit import MemoryRateLimiter, NoopRateLimiter, RateLimiter, RedisRateLimiter
 from app.modules.audit.router import router as audit_router
@@ -21,6 +27,9 @@ _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 def _build_email(cfg: Settings) -> EmailSender:
     if cfg.email_backend == "smtp":
         return SMTPEmailSender(cfg.smtp_host, cfg.smtp_port, cfg.email_from)
+    if cfg.email_backend == "resend":
+        assert cfg.resend_api_key is not None
+        return ResendEmailSender(cfg.resend_api_key.get_secret_value(), cfg.email_from)
     if cfg.email_backend == "memory":
         return MemoryEmailSender()
     return ConsoleEmailSender()

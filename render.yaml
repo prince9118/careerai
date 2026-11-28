@@ -1,0 +1,72 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Deploys the web app, API, Postgres (pgvector) and Key Value (Redis) from this repo.
+#
+# Free-plan notes: web services sleep after 15 minutes idle (first request takes ~1 minute),
+# and free Postgres expires after 30 days. Upgrade the plans below to keep it always-on.
+#
+# Free web services cannot *receive* private-network traffic, so the web app calls the API
+# at its public URL. If Render assigns different subdomains than the service names below,
+# update API_URL and CP_FRONTEND_URL (then redeploy the web service: API_URL is baked in
+# at build time).
+
+databases:
+  - name: careerpilot-db
+    plan: free
+    databaseName: careerpilot
+    postgresMajorVersion: "16"
+    ipAllowList: [] # private network only
+
+services:
+  - type: keyvalue
+    name: careerpilot-redis
+    plan: free
+    ipAllowList: [] # private network only
+
+  - type: web
+    name: careerpilot-api
+    runtime: docker
+    plan: free
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: CP_ENV
+        value: prod
+      # Owner credentials run migrations; the API itself connects as a separate
+      # non-owner role (created by start.sh) so row-level security applies.
+      - key: CP_DB_OWNER_URL
+        fromDatabase:
+          name: careerpilot-db
+          property: connectionString
+      - key: CP_DB_APP_PASSWORD
+        generateValue: true
+      - key: CP_REDIS_URL
+        fromService:
+          type: keyvalue
+          name: careerpilot-redis
+          property: connectionString
+      - key: CP_JWT_SECRET
+        generateValue: true
+      - key: CP_COOKIE_SECURE
+        value: "true"
+      - key: CP_FRONTEND_URL
+        value: https://careerpilot-web.onrender.com
+      - key: CP_EMAIL_BACKEND
+        value: resend
+      - key: CP_RESEND_API_KEY
+        sync: false # prompted when the Blueprint is created
+      # Resend's shared test sender only delivers to your own Resend account email.
+      # Verify a domain in Resend and change this to send to anyone.
+      - key: CP_EMAIL_FROM
+        value: CareerPilot <onboarding@resend.dev>
+
+  - type: web
+    name: careerpilot-web
+    runtime: docker
+    plan: free
+    dockerContext: ./apps/web
+    dockerfilePath: ./apps/web/Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: API_URL
+        value: https://careerpilot-api.onrender.com

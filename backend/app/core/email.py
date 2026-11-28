@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from email.message import EmailMessage
 from typing import Protocol
 
+import httpx
+
 log = logging.getLogger(__name__)
 
 
@@ -36,6 +38,36 @@ class SMTPEmailSender:
         except OSError:
             # Email failure must not fail the user's request; the action can be retried.
             log.exception("email send failed", extra={"to": email.to, "subject": email.subject})
+
+
+class ResendEmailSender:
+    """Transactional email through the Resend HTTP API (https://resend.com/docs/api-reference)."""
+
+    URL = "https://api.resend.com/emails"
+
+    def __init__(
+        self, api_key: str, sender: str, transport: httpx.AsyncBaseTransport | None = None
+    ):
+        self._client = httpx.AsyncClient(
+            timeout=10,
+            transport=transport,
+            headers={"Authorization": f"Bearer {api_key}"},
+        )
+        self.sender = sender
+
+    async def send(self, email: Email) -> None:
+        payload = {
+            "from": self.sender,
+            "to": [email.to],
+            "subject": email.subject,
+            "text": email.text,
+        }
+        try:
+            response = await self._client.post(self.URL, json=payload)
+            response.raise_for_status()
+        except httpx.HTTPError:
+            # Same policy as SMTP: a delivery failure must not fail the user's request.
+            log.exception("resend email failed", extra={"subject": email.subject})
 
 
 class ConsoleEmailSender:

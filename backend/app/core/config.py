@@ -1,5 +1,6 @@
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import quote, urlsplit, urlunsplit
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -13,7 +14,7 @@ class Settings(BaseSettings):
     env: Literal["dev", "test", "prod"] = "dev"
     api_prefix: str = "/api/v1"
 
-    # The API connects as a non-owner login role (member of cp_app) so RLS applies.
+    # The API connects as a non-owner login role so RLS policies apply to it.
     database_url: str = (
         "postgresql+asyncpg://careerpilot_app:app_password@localhost:5432/careerpilot"
     )
@@ -22,6 +23,11 @@ class Settings(BaseSettings):
         "postgresql+psycopg://postgres:postgres@localhost:5432/careerpilot"
     )
     db_app_login_role: str = "careerpilot_app"
+    # Hosting platforms (e.g. Render) hand out a single owner connection string. When set,
+    # both URLs above are derived from it: migrations use the owner, the API uses the
+    # login role with CP_DB_APP_PASSWORD.
+    db_owner_url: SecretStr | None = None
+    db_app_password: SecretStr | None = None
 
     redis_url: str = "redis://localhost:6379/0"
     rate_limit_backend: Literal["redis", "memory", "disabled"] = "redis"
@@ -35,7 +41,8 @@ class Settings(BaseSettings):
 
     frontend_url: str = "http://localhost:3000"
 
-    email_backend: Literal["smtp", "console", "memory"] = "smtp"
+    email_backend: Literal["smtp", "resend", "console", "memory"] = "smtp"
+    resend_api_key: SecretStr | None = None
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     email_from: str = "CareerPilot <no-reply@careerpilot.local>"
@@ -46,8 +53,29 @@ class Settings(BaseSettings):
     privacy_version: str = "2026-11-01"
 
     @model_validator(mode="after")
+    def _derive_database_urls(self) -> "Settings":
+        if self.db_owner_url is None:
+            return self
+        if self.db_app_password is None:
+            raise ValueError("CP_DB_APP_PASSWORD is required when CP_DB_OWNER_URL is set")
+        parts = urlsplit(self.db_owner_url.get_secret_value())
+        host = parts.hostname or "localhost"
+        netloc_host = f"{host}:{parts.port}" if parts.port else host
+        self.migration_database_url = urlunsplit(parts._replace(scheme="postgresql+psycopg"))
+        app_netloc = (
+            f"{quote(self.db_app_login_role, safe='')}:"
+            f"{quote(self.db_app_password.get_secret_value(), safe='')}@{netloc_host}"
+        )
+        self.database_url = urlunsplit(
+            parts._replace(scheme="postgresql+asyncpg", netloc=app_netloc)
+        )
+        return self
+
+    @model_validator(mode="after")
     def _check_prod(self) -> "Settings":
         if self.env == "prod":
+            if self.email_backend == "resend" and self.resend_api_key is None:
+                raise ValueError("CP_RESEND_API_KEY is required for the resend email backend")
             secret = self.jwt_secret.get_secret_value()
             if secret == _DEV_SECRET or len(secret) < 32:
                 raise ValueError("CP_JWT_SECRET must be set to a random value of >= 32 chars")
