@@ -42,6 +42,9 @@ services:
       CP_SMTP_PORT: "1025"
       CP_FRONTEND_URL: http://localhost:3000
       CP_RATE_LIMIT_SCALE: "10"
+      CP_TASK_BACKEND: celery
+      # Set to enable OpenAI-backed AI features (otherwise offline implementations run).
+      CP_OPENAI_API_KEY: ${CP_OPENAI_API_KEY:-}
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -58,6 +61,16 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  worker:
+    build: ./backend
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    environment:
+      <<: *api-env
+      CP_DB_NULL_POOL: "1"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
 
   web:
     build:

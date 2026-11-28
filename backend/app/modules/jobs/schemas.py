@@ -157,3 +157,16 @@ class CompanyJobOut(BaseModel):
     updated_at: datetime
     created_by_name: str | None
     application_count: int = 0
+
+
+class GenerateDescriptionIn(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+    brief: str = Field(default="", max_length=3000)
+    seniority: Seniority | None = None
+    work_mode: WorkMode | None = None
+    skills: list[Annotated[str, Field(max_length=100)]] = Field(default_factory=list, max_length=20)
+
+
+class GenerateDescriptionOut(BaseModel):
+    description_md: str
+    provider: str

@@ -18,6 +18,10 @@ dependencies = [
     "redis>=5.2",
     "python-multipart>=0.0.17",
     "httpx>=0.29.0",
+    "pypdf>=7.2.0",
+    "python-docx>=1.2.0",
+    "celery[redis]>=5.7.0",
+    "packaging>=26.3",
 ]
 
 [dependency-groups]
@@ -48,7 +52,11 @@ ignore = ["S101", "B008", "RUF012"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106"]
+"tests/fixtures.py" = ["RUF001", "E501"]
 "alembic/**" = ["E501", "S608"]
+# Resume/JD heuristics deliberately match en/em dashes and non-breaking spaces.
+"app/ai/offline.py" = ["RUF001", "E501"]
+"app/ai/extract_text.py" = ["RUF001"]
 
 [tool.mypy]
 python_version = "3.12"

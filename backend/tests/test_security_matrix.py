@@ -35,6 +35,8 @@ COMPANY_ROUTES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
     ("POST", "/company/jobs/{job_id}/close"): (RECRUITER, None),
     ("POST", "/company/jobs/{job_id}/archive"): (ADMIN, None),
     ("DELETE", "/company/jobs/{job_id}"): (ADMIN, None),
+    ("POST", "/company/jobs/generate-description"): (RECRUITER, {"title": "Matrix role"}),
+    ("POST", "/company/jobs/{job_id}/extract-requirements"): (RECRUITER, None),
 }
 
 

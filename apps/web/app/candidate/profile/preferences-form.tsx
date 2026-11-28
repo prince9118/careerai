@@ -163,3 +163,70 @@ export function PreferencesForm({ initial }: { initial: Preferences }) {
     </Card>
   );
 }
+
+/** Free-text assistant + form. Suggestions only pre-fill the form; saving stays explicit. */
+export function PreferencesSection({ initial }: { initial: Preferences }) {
+  const [values, setValues] = useState<Preferences>(initial);
+  const [version, setVersion] = useState(0);
+  const [source, setSource] = useState(() => JSON.stringify(initial));
+  const [text, setText] = useState("");
+  const [pending, setPending] = useState(false);
+  // Reset only when the saved preferences really changed, not on every page refresh,
+  // so unsaved edits survive other sections being saved.
+  if (source !== JSON.stringify(initial)) {
+    setSource(JSON.stringify(initial));
+    setValues(initial);
+    setVersion((v) => v + 1);
+  }
+
+  async function suggest() {
+    setPending(true);
+    const { data, error } = await api.POST("/api/v1/candidates/me/preferences/extract", { body: { text } });
+    setPending(false);
+    const { toast } = await import("sonner");
+    if (error || !data) {
+      toast.error("Couldn't read that. Try rephrasing.");
+      return;
+    }
+    const merged: Preferences = { ...values };
+    for (const [k, v] of Object.entries(data)) {
+      if (v !== null && v !== undefined) (merged as Record<string, unknown>)[k] = v;
+    }
+    setValues(merged);
+    setVersion((n) => n + 1);
+    toast.success("Suggestions added below. Review them, then save.");
+  }
+
+  return (
+    <div className="grid gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Describe what you want</CardTitle>
+          <CardDescription>
+            For example: &ldquo;Remote backend roles in fintech, at least $150k, full-time only, no gambling
+            companies.&rdquo;
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          <textarea
+            aria-label="Describe your ideal job"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={3}
+            maxLength={2000}
+            className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
+          <Button
+            variant="outline"
+            className="w-fit"
+            disabled={pending || text.trim().length < 3}
+            onClick={suggest}
+          >
+            {pending ? "Reading…" : "Suggest preferences"}
+          </Button>
+        </CardContent>
+      </Card>
+      <PreferencesForm key={version} initial={values} />
+    </div>
+  );
+}

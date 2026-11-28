@@ -583,6 +583,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/candidates/me/resumes/{resume_id}/reparse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reparse Resume */
+        post: operations["reparse_resume_api_v1_candidates_me_resumes__resume_id__reparse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/candidates/me/resumes/{resume_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Resume */
+        post: operations["apply_resume_api_v1_candidates_me_resumes__resume_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/candidates/me/preferences/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extract Preferences
+         * @description Proposal only: nothing is saved until the candidate confirms with PUT /preferences.
+         */
+        post: operations["extract_preferences_api_v1_candidates_me_preferences_extract_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/candidates/me/resumes/{resume_id}/primary": {
         parameters: {
             query?: never;
@@ -663,6 +717,43 @@ export interface paths {
         put?: never;
         /** Create Job */
         post: operations["create_job_api_v1_company_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company/jobs/generate-description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Description */
+        post: operations["generate_description_api_v1_company_jobs_generate_description_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company/jobs/{job_id}/extract-requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extract Requirements
+         * @description Stores a proposal on the job; requirements change only when the recruiter confirms.
+         */
+        post: operations["extract_requirements_api_v1_company_jobs__job_id__extract_requirements_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -873,6 +964,27 @@ export interface components {
          * @enum {string}
          */
         ActorType: "user" | "agent" | "candidate" | "system";
+        /** ApplyResumeIn */
+        ApplyResumeIn: {
+            /** Sections */
+            sections?: ("profile" | "experiences" | "educations" | "skills")[];
+            /**
+             * Overwrite Profile
+             * @default false
+             */
+            overwrite_profile: boolean;
+        };
+        /** ApplyResumeOut */
+        ApplyResumeOut: {
+            /** Profile Fields */
+            profile_fields: string[];
+            /** Experiences Added */
+            experiences_added: number;
+            /** Educations Added */
+            educations_added: number;
+            /** Skills Added */
+            skills_added: number;
+        };
         /** AuditActor */
         AuditActor: {
             type: components["schemas"]["ActorType"];
@@ -1228,6 +1340,27 @@ export interface components {
              */
             email: string;
         };
+        /** GenerateDescriptionIn */
+        GenerateDescriptionIn: {
+            /** Title */
+            title: string;
+            /**
+             * Brief
+             * @default
+             */
+            brief: string;
+            seniority?: components["schemas"]["Seniority"] | null;
+            work_mode?: components["schemas"]["WorkMode"] | null;
+            /** Skills */
+            skills?: string[];
+        };
+        /** GenerateDescriptionOut */
+        GenerateDescriptionOut: {
+            /** Description Md */
+            description_md: string;
+            /** Provider */
+            provider: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1542,6 +1675,36 @@ export interface components {
             items: components["schemas"]["JobCard"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /** PreferencePatch */
+        PreferencePatch: {
+            /** Desired Titles */
+            desired_titles?: string[] | null;
+            /** Work Modes */
+            work_modes?: components["schemas"]["WorkMode"][] | null;
+            /** Preferred Locations */
+            preferred_locations?: {
+                [key: string]: string | null;
+            }[] | null;
+            /** Willing To Relocate */
+            willing_to_relocate?: boolean | null;
+            /** Min Salary */
+            min_salary?: number | null;
+            /** Salary Currency */
+            salary_currency?: string | null;
+            /** Employment Types */
+            employment_types?: components["schemas"]["EmploymentType"][] | null;
+            /** Industries Include */
+            industries_include?: string[] | null;
+            /** Industries Exclude */
+            industries_exclude?: string[] | null;
+            /** Dealbreakers */
+            dealbreakers?: ("work_modes" | "min_salary" | "employment_types" | "industries_exclude" | "preferred_locations")[] | null;
+        };
+        /** PreferenceTextIn */
+        PreferenceTextIn: {
+            /** Text */
+            text: string;
         };
         /** Preferences */
         Preferences: {
@@ -3166,6 +3329,105 @@ export interface operations {
             };
         };
     };
+    reparse_resume_api_v1_candidates_me_resumes__resume_id__reparse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resume_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_resume_api_v1_candidates_me_resumes__resume_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resume_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyResumeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplyResumeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extract_preferences_api_v1_candidates_me_preferences_extract_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferenceTextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencePatch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     make_primary_api_v1_candidates_me_resumes__resume_id__primary_post: {
         parameters: {
             query?: never;
@@ -3322,6 +3584,70 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_description_api_v1_company_jobs_generate_description_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateDescriptionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerateDescriptionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extract_requirements_api_v1_company_jobs__job_id__extract_requirements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

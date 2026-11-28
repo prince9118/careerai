@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import quote, urlsplit, urlunsplit
 
-from pydantic import SecretStr, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEV_SECRET = "dev-insecure-secret-change-me-0123456789"  # noqa: S105 - dev placeholder; rejected in prod
@@ -51,10 +51,26 @@ class Settings(BaseSettings):
     smtp_port: int = 1025
     email_from: str = "CareerPilot <no-reply@careerpilot.local>"
 
+    # AI. Without an API key every AI service uses its deterministic offline implementation.
+    openai_api_key: SecretStr | None = None
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_chat_model: str = "gpt-4.1-mini"
+    openai_embedding_model: str = "text-embedding-3-small"
+    llm_timeout_seconds: float = 60.0
+    # Celery workers run each task in a fresh event loop, so they must not pool connections.
+    db_null_pool: bool = False
+
     invitation_ttl_days: int = 7
     email_token_ttl_hours: int = 24
     terms_version: str = "2026-11-01"
     privacy_version: str = "2026-11-01"
+
+    @field_validator(
+        "openai_api_key", "resend_api_key", "db_owner_url", "db_app_password", mode="before"
+    )
+    @classmethod
+    def _blank_is_unset(cls, v: object) -> object:
+        return None if isinstance(v, str) and not v.strip() else v
 
     @model_validator(mode="after")
     def _derive_database_urls(self) -> "Settings":

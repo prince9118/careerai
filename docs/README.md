@@ -6,7 +6,8 @@
 | 2. Auth and RBAC | ✅ Complete: see [Milestone 2 notes](#milestone-2-implementation-notes) |
 | 3. Candidate portal foundation | ✅ Complete |
 | 4. Company portal foundation | ✅ Complete |
-| 5. Resume and JD intelligence | Next |
+| 5. Resume and JD intelligence | ✅ Complete |
+| 6. AI agents | Next |
 
 | Doc | Contents |
 |---|---|
@@ -84,6 +85,20 @@ Defaults chosen for questions not yet answered: local Docker Compose only (deplo
 - RLS: companies see all their own jobs; everyone sees only published jobs; `job_skills` follow their job.
 - `CP_RATE_LIMIT_SCALE` multiplies every rate limit. It is 1 in production and 10 in the local Compose stack, so E2E runs that create many accounts from one IP still pass.
 - Next 16: `usePathname()` counts as request data on dynamic routes, so the nav's active-state component sits inside `<Suspense>`.
+
+## Milestone 5 implementation notes
+
+- **LLM gateway** (`app/ai/llm.py`):
+  - Uses OpenAI Chat Completions with JSON-schema structured outputs, validated by Pydantic. An invalid reply is retried once with the validation error.
+  - Transient errors get bounded retries.
+  - Prompts are versioned files in `app/ai/prompts/`. Untrusted text is wrapped in `<document>` blocks.
+  - `FakeLLM` drives the tests.
+- **Offline fallback for every task** (`app/ai/offline.py`): deterministic heuristics over the skills taxonomy. They are used when no `CP_OPENAI_API_KEY` is set, when the provider fails, or when the candidate has not granted `ai_processing` consent. In that last case the resume never leaves the server.
+- **`ai_runs`**: one row per AI call, recording provider, model, prompt version, tokens, latency, cost and an input *hash* (never the text). The app role has INSERT only.
+- **Resume pipeline:** upload → background `parse_resume` (Celery locally, inline on Render free) → status `parsed` → the candidate reviews and imports. Importing adds roles, education and skills. It never overwrites profile basics unless asked.
+- **Background tasks** receive the enqueuing request's tenant context and run under the same RLS as the API. No worker role bypasses RLS.
+- **Job tools:** "Draft with AI" generates a description, and "Suggest from description" stores a requirements *proposal*. Confirmed requirements change only when the recruiter confirms.
+- **Deviation:** JD generation returns JSON rather than SSE. Drafts are short, and the agent chat in Milestone 6 is where streaming matters.
 
 ## Open questions (need your input)
 

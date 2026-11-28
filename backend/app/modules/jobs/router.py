@@ -5,12 +5,16 @@ from fastapi import APIRouter, Depends, Query, Request, status
 
 from app.core.context import DB, CandidateContext, RequestContext, optional_context, require_company
 from app.core.enums import EmploymentType, JobStatus, Seniority, WorkMode
+from app.core.errors import AppError
 from app.core.pagination import Page
 from app.core.permissions import Permission as P
+from app.core.rate_limit import enforce
 from app.modules.jobs import service
 from app.modules.jobs.counts import application_counts
 from app.modules.jobs.schemas import (
     CompanyJobOut,
+    GenerateDescriptionIn,
+    GenerateDescriptionOut,
     JobCard,
     JobDetail,
     JobIn,
@@ -28,6 +32,8 @@ CloserCtx = Annotated[RequestContext, Depends(require_company(P.job_close))]
 ArchiverCtx = Annotated[RequestContext, Depends(require_company(P.job_archive))]
 DeleterCtx = Annotated[RequestContext, Depends(require_company(P.job_delete_draft))]
 MaybeCtx = Annotated[RequestContext | None, Depends(optional_context)]
+GeneratorCtx = Annotated[RequestContext, Depends(require_company(P.job_ai_generate))]
+ExtractorCtx = Annotated[RequestContext, Depends(require_company(P.job_ai_extract))]
 
 
 # ------------------------------------------------------------------ company
@@ -43,6 +49,57 @@ async def list_jobs(
     jobs = await service.list_company_jobs(db, ctx, status_, q)
     counts = await application_counts(db, [j.id for j in jobs])
     return [await service.company_job_out(db, j, counts.get(j.id, 0)) for j in jobs]
+
+
+@router.post("/company/jobs/generate-description", response_model=GenerateDescriptionOut)
+async def generate_description(
+    data: GenerateDescriptionIn, request: Request, ctx: GeneratorCtx, db: DB
+) -> GenerateDescriptionOut:
+    from app.ai import service as ai
+    from app.modules.companies.service import get_company
+
+    await enforce(request, "ai", str(ctx.user_id))
+    company = await get_company(db, ctx)
+    assert ctx.company_id is not None
+    md, provider = await ai.generate_description(
+        db,
+        title=data.title,
+        company=company.name,
+        brief=data.brief,
+        skills=data.skills,
+        work_mode=data.work_mode,
+        seniority=data.seniority,
+        user_id=ctx.user_id,
+        company_id=ctx.company_id,
+    )
+    await db.commit()
+    return GenerateDescriptionOut(description_md=md, provider=provider)
+
+
+@router.post("/company/jobs/{job_id}/extract-requirements", response_model=CompanyJobOut)
+async def extract_requirements(
+    job_id: uuid.UUID, request: Request, ctx: ExtractorCtx, db: DB
+) -> CompanyJobOut:
+    """Stores a proposal on the job; requirements change only when the recruiter confirms."""
+    from app.ai import service as ai
+
+    await enforce(request, "ai", str(ctx.user_id))
+    job = await service._company_job(db, ctx, job_id, lock=True)
+    if len(job.description_md.strip()) < 30:
+        raise AppError(409, "description_required", "Write the job description first")
+    assert ctx.company_id is not None
+    proposal, provider = await ai.extract_requirements(
+        db,
+        title=job.title,
+        description=job.description_md,
+        user_id=ctx.user_id,
+        company_id=ctx.company_id,
+        job_id=job.id,
+    )
+    job.requirements_proposal = {**proposal.model_dump(mode="json"), "_provider": provider}
+    await db.commit()
+    await db.refresh(job)
+    return await service.company_job_out(db, job)
 
 
 @router.post("/company/jobs", response_model=CompanyJobOut, status_code=status.HTTP_201_CREATED)

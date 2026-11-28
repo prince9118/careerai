@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { SparklesIcon } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { SelectField, TextAreaField } from "@/components/controls";
 import { Field, FormError } from "@/components/forms";
@@ -26,6 +27,39 @@ function text(f: FormData, k: string): string | null {
 export function JobForm({ job }: { job?: CompanyJobOut }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  /** Drafts a description from the title, settings and the current text as the brief. */
+  async function generate() {
+    const form = formRef.current;
+    if (!form) return;
+    const f = new FormData(form);
+    const title = String(f.get("title") ?? "").trim();
+    if (title.length < 2) {
+      toast.error("Add a job title first");
+      return;
+    }
+    const area = form.elements.namedItem("description_md") as HTMLTextAreaElement | null;
+    if (area && area.value.trim().length > 200 && !window.confirm("Replace the current description?")) return;
+    setGenerating(true);
+    const { data, error } = await api.POST("/api/v1/company/jobs/generate-description", {
+      body: {
+        title,
+        brief: area?.value ?? "",
+        seniority: (text(f, "seniority") as JobIn["seniority"]) ?? null,
+        work_mode: f.get("work_mode") as JobIn["work_mode"],
+        skills: job?.requirements.map((r) => r.name) ?? [],
+      },
+    });
+    setGenerating(false);
+    if (error || !data) {
+      toast.error(problemMessage(error));
+      return;
+    }
+    if (area) area.value = data.description_md;
+    toast.success("Draft description generated. Review and edit before saving.");
+  }
   const [problem, setProblem] = useState<Problem>();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -68,7 +102,7 @@ export function JobForm({ job }: { job?: CompanyJobOut }) {
   const errors = fieldErrors(problem);
   const archived = job?.status === "archived";
   return (
-    <form onSubmit={onSubmit} className="grid gap-4">
+    <form ref={formRef} onSubmit={onSubmit} className="grid gap-4">
       <FormError message={problem && !Object.keys(errors).length ? problemMessage(problem) : null} />
       <fieldset disabled={archived} className="grid gap-4">
         <Field label="Job title" name="title" defaultValue={job?.title} required error={errors.title} />
@@ -164,14 +198,28 @@ export function JobForm({ job }: { job?: CompanyJobOut }) {
           />
           Show salary range to candidates
         </label>
-        <TextAreaField
-          label="Description"
-          name="description_md"
-          defaultValue={job?.description_md ?? ""}
-          rows={12}
-          maxLength={20000}
-          hint="Markdown supported. At least 50 characters to publish."
-        />
+        <div className="grid gap-2">
+          <TextAreaField
+            label="Description"
+            name="description_md"
+            defaultValue={job?.description_md ?? ""}
+            rows={12}
+            maxLength={20000}
+            hint="Markdown supported. At least 50 characters to publish. Notes you type here are used as the brief for AI drafting."
+          />
+          {!archived && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-fit"
+              disabled={generating}
+              onClick={generate}
+            >
+              <SparklesIcon /> {generating ? "Drafting…" : "Draft with AI"}
+            </Button>
+          )}
+        </div>
       </fieldset>
       {!archived && (
         <Button type="submit" disabled={pending} className="w-fit">

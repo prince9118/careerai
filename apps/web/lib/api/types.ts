@@ -67,3 +67,28 @@ export type JobIn = Schemas["JobIn"];
 export type JobUpdate = Schemas["JobUpdate"];
 export type RequirementIn = Schemas["RequirementIn"];
 export type JobStatus = CompanyJobOut["status"];
+
+export type ApplyResumeOut = Schemas["ApplyResumeOut"];
+export type PreferencePatch = Schemas["PreferencePatch"];
+
+/** Shape of ResumeOut.parsed_data (backend: app/ai/schemas.py ParsedResume). */
+export type ParsedResume = {
+  full_name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  headline?: string | null;
+  summary?: string | null;
+  links?: string[];
+  experiences?: {
+    title: string;
+    company_name: string;
+    start_date?: string | null;
+    end_date?: string | null;
+    is_current?: boolean;
+    description?: string | null;
+  }[];
+  educations?: { institution: string; degree?: string | null; field_of_study?: string | null }[];
+  skills?: { name: string; years?: number | null }[];
+  seniority?: string | null;
+  _provider?: string;
+};

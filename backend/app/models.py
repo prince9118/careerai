@@ -1,5 +1,6 @@
 """Import every model so Base.metadata is complete (used by Alembic and tests)."""
 
+from app.ai.models import AIRun
 from app.core.db import Base
 from app.modules.audit.models import AuditLog
 from app.modules.candidates.models import (
@@ -18,6 +19,7 @@ from app.modules.jobs.models import Job, JobSkill, SavedJob
 from app.modules.skills.models import Skill
 
 __all__ = [
+    "AIRun",
     "AuditLog",
     "AuthSession",
     "Base",

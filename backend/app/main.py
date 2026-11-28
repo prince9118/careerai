@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from fastapi import FastAPI, Request, Response
 from sqlalchemy import text
 
+from app.ai import tasks as _ai_tasks  # noqa: F401 - registers background task handlers
 from app.core.config import Settings, settings
 from app.core.db import engine
 from app.core.email import (

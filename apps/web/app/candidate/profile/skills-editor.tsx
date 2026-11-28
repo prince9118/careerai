@@ -27,12 +27,12 @@ function toRows(skills: CandidateSkillOut[]): Row[] {
 export function SkillsEditor({ initial }: { initial: CandidateSkillOut[] }) {
   const [rows, setRows] = useState<Row[]>(() => toRows(initial));
   const [dirty, setDirty] = useState(false);
-  const [source, setSource] = useState(initial);
+  const [source, setSource] = useState(() => JSON.stringify(initial));
   const { run, pending } = useAction();
 
   // After a save, the server re-renders with normalised skills: adopt them.
-  if (source !== initial) {
-    setSource(initial);
+  if (source !== JSON.stringify(initial)) {
+    setSource(JSON.stringify(initial));
     setRows(toRows(initial));
     setDirty(false);
   }

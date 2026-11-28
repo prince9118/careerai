@@ -4,11 +4,14 @@ from fastapi import APIRouter, File, Query, Request, Response, UploadFile, statu
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
+from app.ai.schemas import PreferencePatch
 from app.core.context import DB, CandidateContext, CurrentContext
 from app.core.rate_limit import enforce
 from app.modules.candidates import service
 from app.modules.candidates.models import CandidateEducation, CandidateExperience
 from app.modules.candidates.schemas import (
+    ApplyResumeIn,
+    ApplyResumeOut,
     BlockedCompany,
     BlockIn,
     CandidateSkillOut,
@@ -20,6 +23,7 @@ from app.modules.candidates.schemas import (
     ExperienceIn,
     ExperienceOut,
     Preferences,
+    PreferenceTextIn,
     PrivacyIn,
     PrivacyOut,
     ProfileOut,
@@ -188,7 +192,9 @@ async def upload_resume(
     await enforce(request, "upload", str(ctx.user_id))
     data = await file.read(service.MAX_RESUME_BYTES + 1)
     resume = await service.upload_resume(db, ctx, file.filename, data)
-    await request.app.state.tasks.enqueue("parse_resume", resume_id=resume.id)
+    await request.app.state.tasks.enqueue(
+        "parse_resume", resume_id=resume.id, candidate_id=ctx.candidate_id, user_id=ctx.user_id
+    )
     await db.refresh(resume)
     return ResumeOut.model_validate(resume)
 
@@ -196,6 +202,44 @@ async def upload_resume(
 @router.get(f"{ME}/resumes/{{resume_id}}", response_model=ResumeOut)
 async def get_resume(resume_id: uuid.UUID, ctx: CandidateContext, db: DB) -> ResumeOut:
     return ResumeOut.model_validate(await service.get_resume(db, ctx, resume_id))
+
+
+@router.post(f"{ME}/resumes/{{resume_id}}/reparse", response_model=ResumeOut)
+async def reparse_resume(
+    resume_id: uuid.UUID, request: Request, ctx: CandidateContext, db: DB
+) -> ResumeOut:
+    await enforce(request, "ai", str(ctx.user_id))
+    resume = await service.get_resume(db, ctx, resume_id)
+    await request.app.state.tasks.enqueue(
+        "parse_resume", resume_id=resume.id, candidate_id=ctx.candidate_id, user_id=ctx.user_id
+    )
+    await db.refresh(resume)
+    return ResumeOut.model_validate(resume)
+
+
+@router.post(f"{ME}/resumes/{{resume_id}}/apply", response_model=ApplyResumeOut)
+async def apply_resume(
+    resume_id: uuid.UUID, data: ApplyResumeIn, ctx: CandidateContext, db: DB
+) -> ApplyResumeOut:
+    out = await service.apply_parsed_resume(
+        db, ctx, resume_id, list(data.sections), data.overwrite_profile
+    )
+    return ApplyResumeOut(**out)
+
+
+@router.post(f"{ME}/preferences/extract", response_model=PreferencePatch)
+async def extract_preferences(
+    data: PreferenceTextIn, request: Request, ctx: CandidateContext, db: DB
+) -> PreferencePatch:
+    """Proposal only: nothing is saved until the candidate confirms with PUT /preferences."""
+    from app.ai import service as ai
+    from app.core.enums import ConsentType
+
+    await enforce(request, "ai", str(ctx.user_id))
+    allow = await service.has_consent(db, ctx.user_id, ConsentType.ai_processing)
+    patch, _ = await ai.extract_preferences(db, data.text, allow_llm=allow, user_id=ctx.user_id)
+    await db.commit()
+    return patch
 
 
 @router.post(f"{ME}/resumes/{{resume_id}}/primary", status_code=status.HTTP_204_NO_CONTENT)

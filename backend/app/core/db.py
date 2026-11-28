@@ -69,7 +69,7 @@ async def set_rls(session: AsyncSession, **values: Any) -> None:
 engine = create_async_engine(
     settings.database_url,
     pool_pre_ping=True,
-    poolclass=NullPool if settings.env == "test" else None,
+    poolclass=NullPool if settings.env == "test" or settings.db_null_pool else None,
 )
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 

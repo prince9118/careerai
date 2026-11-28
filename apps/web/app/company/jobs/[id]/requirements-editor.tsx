@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2Icon, XIcon } from "lucide-react";
+import { CheckCircle2Icon, SparklesIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
 import { SkillSearch } from "@/components/skill-search";
@@ -24,10 +24,10 @@ const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeSt
 
 export function RequirementsEditor({ job }: { job: CompanyJobOut }) {
   const [rows, setRows] = useState<Row[]>(() => toRows(job));
-  const [source, setSource] = useState(job);
+  const [source, setSource] = useState(() => JSON.stringify(job.requirements));
   const { run, pending } = useAction();
-  if (source !== job) {
-    setSource(job);
+  if (source !== JSON.stringify(job.requirements)) {
+    setSource(JSON.stringify(job.requirements));
     setRows(toRows(job));
   }
   const archived = job.status === "archived";
@@ -36,6 +36,32 @@ export function RequirementsEditor({ job }: { job: CompanyJobOut }) {
     const clean = name.trim();
     if (!clean || rows.some((r) => r.name.toLowerCase() === clean.toLowerCase())) return;
     setRows([...rows, { name: clean, importance: "required", min_years: "" }]);
+  }
+
+  const proposal = job.requirements_proposal as
+    | { skills?: { name: string; importance: Row["importance"]; min_years?: number | null }[] }
+    | null
+    | undefined;
+
+  async function suggest() {
+    await run(
+      () =>
+        api.POST("/api/v1/company/jobs/{job_id}/extract-requirements", {
+          params: { path: { job_id: job.id } },
+        }),
+      { success: "Suggestions ready. Review them below." },
+    );
+  }
+
+  function applySuggestions() {
+    if (!proposal?.skills) return;
+    setRows(
+      proposal.skills.map((s) => ({
+        name: s.name,
+        importance: s.importance,
+        min_years: s.min_years?.toString() ?? "",
+      })),
+    );
   }
 
   async function confirm() {
@@ -66,7 +92,29 @@ export function RequirementsEditor({ job }: { job: CompanyJobOut }) {
           Not confirmed yet. Add at least one required skill and confirm to publish.
         </p>
       )}
-      {!archived && <SkillSearch onPick={add} />}
+      {!archived && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-64 flex-1">
+            <SkillSearch onPick={add} />
+          </div>
+          <Button variant="outline" size="sm" disabled={pending} onClick={suggest}>
+            <SparklesIcon /> Suggest from description
+          </Button>
+        </div>
+      )}
+      {!archived && proposal?.skills && proposal.skills.length > 0 && (
+        <div className="grid gap-2 rounded-lg border border-dashed p-3 text-sm">
+          <p className="font-medium">Suggested from the description</p>
+          <p className="text-muted-foreground">
+            {proposal.skills
+              .map((s) => `${s.name}${s.importance === "preferred" ? " (preferred)" : ""}`)
+              .join(", ")}
+          </p>
+          <Button size="sm" variant="secondary" className="w-fit" onClick={applySuggestions}>
+            Use these suggestions
+          </Button>
+        </div>
+      )}
       {rows.length > 0 && (
         <ul className="grid gap-2">
           {rows.map((row, i) => (

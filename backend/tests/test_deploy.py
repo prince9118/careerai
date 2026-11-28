@@ -117,3 +117,8 @@ def test_bootstrap_without_password_fails_for_missing_role(
     monkeypatch.setattr(bootstrap_settings, "db_app_login_role", "cp_never_created")
     monkeypatch.setattr(bootstrap_settings, "db_app_password", None)
     assert bootstrap_db() == 1
+
+
+def test_blank_secrets_are_treated_as_unset() -> None:
+    cfg = Settings(openai_api_key="", resend_api_key="  ")
+    assert cfg.openai_api_key is None and cfg.resend_api_key is None

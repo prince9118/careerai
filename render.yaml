@@ -59,6 +59,10 @@ services:
       # Verify a domain in Resend and change this to send to anyone.
       - key: CP_EMAIL_FROM
         value: CareerPilot <onboarding@resend.dev>
+      # Optional: enables OpenAI-backed parsing, extraction, embeddings and agents.
+      # Leave empty to run every AI feature with its offline implementation.
+      - key: CP_OPENAI_API_KEY
+        sync: false
 
   - type: web
     name: careerpilot-web

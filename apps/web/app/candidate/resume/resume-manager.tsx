@@ -1,7 +1,16 @@
 "use client";
 
-import { DownloadIcon, FileTextIcon, StarIcon, Trash2Icon, UploadIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import {
+  DownloadIcon,
+  FileTextIcon,
+  RefreshCwIcon,
+  SparklesIcon,
+  StarIcon,
+  Trash2Icon,
+  UploadIcon,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +19,8 @@ import { api } from "@/lib/api/client";
 import type { ResumeOut } from "@/lib/api/types";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
+
+import { ImportDialog } from "./import-dialog";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -28,6 +39,16 @@ export function ResumeManager({ resumes }: { resumes: ResumeOut[] }) {
   const { run, pending } = useAction();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const [reviewing, setReviewing] = useState<ResumeOut | null>(null);
+  const router = useRouter();
+  const busy = resumes.some((r) => r.status === "uploaded" || r.status === "processing");
+
+  // While a resume is being read in the background, refresh until it finishes.
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(() => router.refresh(), 2000);
+    return () => clearInterval(t);
+  }, [busy, router]);
 
   async function upload(file: File | undefined) {
     if (!file) return;
@@ -103,6 +124,7 @@ export function ResumeManager({ resumes }: { resumes: ResumeOut[] }) {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{r.original_filename}</p>
                     <p className="text-xs text-muted-foreground">
+                      {r.status === "failed" && r.parse_error ? `${r.parse_error} · ` : ""}
                       {size(r.size_bytes)} · uploaded {dateFmt.format(new Date(r.created_at))}
                     </p>
                   </div>
@@ -111,6 +133,30 @@ export function ResumeManager({ resumes }: { resumes: ResumeOut[] }) {
                     {STATUS_LABEL[r.status]}
                   </Badge>
                   <div className="flex gap-1">
+                    {r.status === "parsed" && (
+                      <Button size="sm" onClick={() => setReviewing(r)}>
+                        <SparklesIcon /> {r.applied_to_profile_at ? "Import again" : "Review & import"}
+                      </Button>
+                    )}
+                    {(r.status === "parsed" || r.status === "failed") && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Re-read ${r.original_filename}`}
+                        title="Re-read"
+                        onClick={() =>
+                          run(
+                            () =>
+                              api.POST("/api/v1/candidates/me/resumes/{resume_id}/reparse", {
+                                params: { path: { resume_id: r.id } },
+                              }),
+                            { success: "Reading resume again" },
+                          )
+                        }
+                      >
+                        <RefreshCwIcon />
+                      </Button>
+                    )}
                     {!r.is_primary && (
                       <Button
                         variant="ghost"
@@ -159,6 +205,7 @@ export function ResumeManager({ resumes }: { resumes: ResumeOut[] }) {
           )}
         </CardContent>
       </Card>
+      <ImportDialog resume={reviewing} onClose={() => setReviewing(null)} />
     </div>
   );
 }

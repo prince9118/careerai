@@ -243,3 +243,28 @@ class ResumeOut(BaseModel):
 
 class DeleteAccountIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
+
+
+ResumeSection = Literal["profile", "experiences", "educations", "skills"]
+
+
+def _all_sections() -> list[ResumeSection]:
+    return ["profile", "experiences", "educations", "skills"]
+
+
+class ApplyResumeIn(BaseModel):
+    sections: list[ResumeSection] = Field(default_factory=_all_sections, min_length=1)
+    # Overwrite profile basics the candidate already filled in. Experiences, education and
+    # skills are always merged (added), never replaced.
+    overwrite_profile: bool = False
+
+
+class ApplyResumeOut(BaseModel):
+    profile_fields: list[str]
+    experiences_added: int
+    educations_added: int
+    skills_added: int
+
+
+class PreferenceTextIn(BaseModel):
+    text: str = Field(min_length=3, max_length=2000)

@@ -46,3 +46,55 @@ export async function logout(page: Page): Promise<void> {
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login/);
 }
+
+/** Minimal single-page PDF whose text layer contains `text` (one PDF line per line). */
+export function textPdf(text: string): Buffer {
+  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  const ops = [
+    "BT",
+    "/F1 10 Tf",
+    "12 TL",
+    "50 780 Td",
+    ...text.split("\n").map((l) => `(${esc(l)}) Tj T*`),
+    "ET",
+  ];
+  const stream = ops.join("\n");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${Buffer.byteLength(stream, "latin1")} >>\nstream\n${stream}\nendstream`,
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((body, i) => {
+    offsets.push(Buffer.byteLength(out, "latin1"));
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(out, "latin1");
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) out += `${String(off).padStart(10, "0")} 00000 n \n`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
+export const SAMPLE_RESUME = `Avery Chen
+Senior Data Engineer
+avery.chen@example.com | +1 415 555 0199 | github.com/avery-chen
+
+Summary
+Data engineer with 7 years building pipelines in Python and SQL.
+
+Experience
+Senior Data Engineer at Hooli    Jan 2022 - Present
+- Built Apache Spark and Apache Airflow pipelines on AWS
+Data Engineer | Pied Piper    Jun 2018 - Dec 2021
+- Owned dbt models in Snowflake
+
+Education
+Stanford University
+B.S. in Computer Science, 2014 - 2018
+
+Skills
+Python, SQL, Apache Spark, Apache Airflow, dbt, Snowflake, AWS, Docker`;

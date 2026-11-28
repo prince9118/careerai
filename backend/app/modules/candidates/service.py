@@ -591,3 +591,130 @@ async def delete_account(db: AsyncSession, ctx: RequestContext, password: str) -
     assert user is not None
     await db.delete(user)
     await db.commit()
+
+
+# ------------------------------------------------------------------ resume import
+
+
+async def apply_parsed_resume(
+    db: AsyncSession,
+    ctx: RequestContext,
+    resume_id: uuid.UUID,
+    sections: list[str],
+    overwrite: bool,
+) -> dict[str, Any]:
+    from app.ai.schemas import ParsedResume
+    from app.core.enums import DataSource
+
+    resume = await get_resume(db, ctx, resume_id)
+    if resume.status is not ResumeStatus.parsed or not resume.parsed_data:
+        raise AppError(409, "resume_not_parsed", "This resume hasn't been read yet")
+    parsed = ParsedResume.model_validate(
+        {k: v for k, v in resume.parsed_data.items() if not k.startswith("_")}
+    )
+    profile = await get_profile_row(db, ctx)
+    cid = _cid(ctx)
+    result: dict[str, Any] = {
+        "profile_fields": [],
+        "experiences_added": 0,
+        "educations_added": 0,
+        "skills_added": 0,
+    }
+
+    if "profile" in sections:
+        proposed = {
+            "headline": parsed.headline,
+            "summary": parsed.summary,
+            "phone": parsed.phone,
+            "location_city": parsed.location_city,
+            "location_country": (parsed.location_country or "").upper() or None,
+            "seniority": parsed.seniority,
+        }
+        for field, value in proposed.items():
+            if value and (overwrite or not getattr(profile, field)):
+                setattr(profile, field, value)
+                result["profile_fields"].append(field)
+        if parsed.links and (overwrite or not profile.links):
+            profile.links = [
+                {"label": _link_label(u), "url": u if u.startswith("http") else f"https://{u}"}
+                for u in parsed.links[:8]
+            ]
+            result["profile_fields"].append("links")
+
+    if "experiences" in sections:
+        existing = {
+            (e.title.lower(), e.company_name.lower()) for e in await list_experiences(db, ctx)
+        }
+        for e in parsed.experiences:
+            key = (e.title.lower(), e.company_name.lower())
+            if e.start_date is None or key in existing:
+                continue
+            if e.end_date and e.end_date < e.start_date:
+                continue
+            db.add(
+                CandidateExperience(
+                    id=uuid7(),
+                    candidate_id=cid,
+                    title=e.title,
+                    company_name=e.company_name,
+                    location=e.location,
+                    start_date=min(e.start_date, date.today()),
+                    end_date=None if e.is_current else e.end_date,
+                    is_current=e.is_current,
+                    description=e.description,
+                    source=DataSource.resume,
+                )
+            )
+            existing.add(key)
+            result["experiences_added"] += 1
+
+    if "educations" in sections:
+        existing_edu = {e.institution.lower() for e in await list_educations(db, ctx)}
+        for ed in parsed.educations:
+            if ed.institution.lower() in existing_edu:
+                continue
+            db.add(
+                CandidateEducation(
+                    id=uuid7(),
+                    candidate_id=cid,
+                    institution=ed.institution,
+                    degree=ed.degree,
+                    field_of_study=ed.field_of_study,
+                    start_date=ed.start_date,
+                    end_date=ed.end_date,
+                    source=DataSource.resume,
+                )
+            )
+            existing_edu.add(ed.institution.lower())
+            result["educations_added"] += 1
+
+    if "skills" in sections and parsed.skills:
+        current = {s.skill_id for s in await list_skills(db, cid)}
+        resolved = await skills.resolve(db, [s.name for s in parsed.skills])
+        for ps in parsed.skills:
+            skill = resolved.get(skills.clean(ps.name))
+            if skill is None or skill.id in current:
+                continue
+            db.add(
+                CandidateSkill(
+                    candidate_id=cid,
+                    skill_id=skill.id,
+                    years=Decimal(str(ps.years)) if ps.years is not None else None,
+                    source=DataSource.resume,
+                )
+            )
+            current.add(skill.id)
+            result["skills_added"] += 1
+
+    resume.applied_to_profile_at = _now()
+    await db.flush()
+    await recompute(db, profile)
+    await db.commit()
+    return result
+
+
+def _link_label(url: str) -> str:
+    for host, label in (("linkedin", "LinkedIn"), ("github", "GitHub"), ("gitlab", "GitLab")):
+        if host in url.lower():
+            return label
+    return "Website"

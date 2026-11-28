@@ -6,7 +6,7 @@ import { serverApi } from "@/lib/api/server";
 import { BasicsForm } from "./basics-form";
 import { EducationSection } from "./education-section";
 import { ExperienceSection } from "./experience-section";
-import { PreferencesForm } from "./preferences-form";
+import { PreferencesSection } from "./preferences-form";
 import { SkillsEditor } from "./skills-editor";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -35,7 +35,7 @@ export default async function ProfilePage() {
       <ExperienceSection items={experiences.data ?? []} />
       <SkillsEditor initial={skills.data ?? []} />
       <EducationSection items={educations.data ?? []} />
-      <PreferencesForm initial={preferences.data} />
+      <PreferencesSection initial={preferences.data} />
     </div>
   );
 }
