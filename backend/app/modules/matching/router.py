@@ -26,9 +26,15 @@ CardViewerCtx = Annotated[RequestContext, Depends(require_company(P.candidate_vi
 
 @router.get("/candidates/me/recommendations", response_model=list[Recommendation])
 async def recommendations(
-    ctx: CandidateContext, db: DB, limit: int = Query(default=20, ge=1, le=50)
+    request: Request,
+    ctx: CandidateContext,
+    db: DB,
+    limit: int = Query(default=20, ge=1, le=50),
+    rerank: bool = Query(default=False, description="Re-rank the top 20 with the LLM"),
 ) -> list[Recommendation]:
-    return await service.recommend_jobs(db, ctx, limit)
+    if rerank:
+        await enforce(request, "ai", str(ctx.user_id))
+    return await service.recommend_jobs(db, ctx, limit, rerank=rerank)
 
 
 @router.post(
@@ -62,9 +68,16 @@ async def skill_gap(
 
 @router.get("/company/jobs/{job_id}/recommended-candidates", response_model=list[CandidateMatch])
 async def recommended_candidates(
-    job_id: uuid.UUID, ctx: RecommenderCtx, db: DB, limit: int = Query(default=20, ge=1, le=50)
+    job_id: uuid.UUID,
+    request: Request,
+    ctx: RecommenderCtx,
+    db: DB,
+    limit: int = Query(default=20, ge=1, le=50),
+    rerank: bool = Query(default=False, description="Re-rank the top 20 with the LLM"),
 ) -> list[CandidateMatch]:
-    return await service.recommend_candidates(db, ctx, job_id, limit)
+    if rerank:
+        await enforce(request, "ai", str(ctx.user_id))
+    return await service.recommend_candidates(db, ctx, job_id, limit, rerank=rerank)
 
 
 @router.post("/company/talent/search", response_model=list[TalentCard])

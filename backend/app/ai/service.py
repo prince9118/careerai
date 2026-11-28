@@ -95,12 +95,19 @@ async def _canonical_skill_names(db: AsyncSession, names: list[str]) -> dict[str
 async def _try_llm(
     db: AsyncSession, llm: LLMClient, task: str, call: Any, **record: Any
 ) -> LLMResult | None:
+    extra = record.pop("meta", None) or {}
     try:
         result: LLMResult = await call
     except LLMError as e:
         log.warning("llm %s failed, using offline fallback: %s", task, e)
         await record_run(
-            db, task=task, provider=llm.provider, status="error", error=str(e), **record
+            db,
+            task=task,
+            provider=llm.provider,
+            status="error",
+            error=str(e),
+            meta=extra,
+            **record,
         )
         return None
     await record_run(
@@ -110,7 +117,7 @@ async def _try_llm(
         status="ok",
         usage=result.usage,
         prompt_version=result.prompt_version,
-        meta={"attempts": result.attempts},
+        meta={"attempts": result.attempts, **extra},
         **record,
     )
     return result

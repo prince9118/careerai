@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-28 18:00 UTC",
+  "generated_at": "2026-11-28 20:11 UTC",
   "provider": "offline",
   "seed": 7,
   "resume_parsing": {
@@ -13,7 +13,7 @@
     "skills_precision": 0.9564,
     "skills_recall": 0.9955,
     "skills_f1": 0.9742,
-    "p50_latency_ms": 1.7,
+    "p50_latency_ms": 2.1,
     "failures": 0
   },
   "jd_extraction": {

@@ -1,6 +1,6 @@
 # CareerPilot evaluation report
 
-Generated 2026-11-28 18:00 UTC · provider: **offline** · seed 7
+Generated 2026-11-28 20:11 UTC · provider: **offline** · seed 7
 
 ## 1. Resume parsing (end to end: PDF → text → structured profile)
 
@@ -17,7 +17,7 @@ Generated 2026-11-28 18:00 UTC · provider: **offline** · seed 7
 | skills precision | 0.9564 |
 | skills recall | 0.9955 |
 | skills f1 | 0.9742 |
-| p50 latency ms | 1.7 |
+| p50 latency ms | 2.1 |
 | failures | 0 |
 
 ## 2. Job-description requirement extraction
@@ -56,6 +56,8 @@ Generated 2026-11-28 18:00 UTC · provider: **offline** · seed 7
 | embedding_only | 0.8762 | 0.923 | 0.7358 |
 | skills_only | 0.9546 | 0.978 | 0.7849 |
 | **engine_rank_v1** | 0.9142 | 0.9583 | 0.7283 |
+
+LLM rerank ablation not run (offline provider). Run with `--provider openai`.
 
 ## 4. Explanation faithfulness
 

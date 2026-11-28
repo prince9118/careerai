@@ -5,20 +5,29 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { serverApi } from "@/lib/api/server";
 
-export async function TopMatches({ jobId }: { jobId: string }) {
+export async function TopMatches({ jobId, rerank = false }: { jobId: string; rerank?: boolean }) {
   const { data: recs = [] } = await (
     await serverApi()
   ).GET("/api/v1/company/jobs/{job_id}/recommended-candidates", {
-    params: { path: { job_id: jobId }, query: { limit: 5 } },
+    params: { path: { job_id: jobId }, query: { limit: 5, rerank } },
   });
   return (
     <Card>
       <CardHeader>
         <CardTitle>Top matching candidates</CardTitle>
         <CardDescription>
-          Discoverable candidates ranked for this job&apos;s confirmed requirements.
+          {rerank
+            ? "Engine shortlist re-ranked by AI (candidates who allow AI processing)."
+            : "Discoverable candidates ranked for this job's confirmed requirements."}
         </CardDescription>
-        <CardAction>
+        <CardAction className="flex gap-2">
+          <Link
+            href={rerank ? `/company/jobs/${jobId}` : `/company/jobs/${jobId}?rank=ai`}
+            scroll={false}
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+          >
+            {rerank ? "Standard ranking" : "AI re-rank"}
+          </Link>
           <Link
             href={`/company/talent?job=${jobId}`}
             className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -40,7 +49,9 @@ export async function TopMatches({ jobId }: { jobId: string }) {
                 >
                   {r.candidate.title ?? "Candidate"} · {r.candidate.total_years} yrs
                 </Link>
-                <span className="hidden text-muted-foreground sm:inline">{r.match.highlights[0]}</span>
+                <span className="hidden text-muted-foreground sm:inline">
+                  {(r.match.rerank?.reason as string | undefined) ?? r.match.highlights[0]}
+                </span>
                 <MatchBadge score={r.match.score} band={r.match.band} />
               </li>
             ))}

@@ -16,6 +16,7 @@ class MatchOut(BaseModel):
     components: dict[str, dict[str, Any]]
     highlights: list[str]
     gaps: list[str]
+    rerank: dict[str, Any] | None = None
 
 
 class MatchSummary(BaseModel):

@@ -67,6 +67,17 @@ COMPANY_ROUTES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
     ("GET", "/company/analytics/overview"): (RECRUITER, None),
     ("GET", "/company/analytics/funnel"): (RECRUITER, None),
     ("GET", "/company/analytics/jobs"): (RECRUITER, None),
+    # AI tools
+    ("POST", "/company/jobs/{job_id}/candidates/{candidate_id}/match-explanation"): (
+        RECRUITER,
+        None,
+    ),
+    ("POST", "/company/applications/{application_id}/ai-brief"): (RECRUITER, None),
+    ("POST", "/company/applications/{application_id}/interview-questions"): (RECRUITER, None),
+    ("POST", "/company/candidates/{candidate_id}/outreach-draft"): (
+        RECRUITER,
+        {"job_id": "00000000-0000-7000-8000-000000000000"},
+    ),
 }
 
 

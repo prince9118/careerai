@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { nativeSelectClass } from "@/components/company-fields";
+import { ProviderNote, useApplicationNoteDraft } from "@/components/ai/ai-tools";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -33,6 +34,16 @@ export function ApplyPanel({
   const primary = resumes.find((r) => r.is_primary) ?? resumes[0];
   const [resumeId, setResumeId] = useState(primary?.id ?? "");
   const [letter, setLetter] = useState("");
+  const note = useApplicationNoteDraft(jobId);
+  const [noteInfo, setNoteInfo] = useState<{ provider: string; warnings: string[] } | null>(null);
+
+  async function draftNote() {
+    const d = await note.draft();
+    if (d) {
+      setLetter(d.text);
+      setNoteInfo({ provider: d.provider, warnings: d.warnings ?? [] });
+    }
+  }
 
   if (appliedStatus) {
     return (
@@ -106,7 +117,12 @@ export function ApplyPanel({
               </p>
             )}
             <div className="grid gap-1.5">
-              <Label htmlFor="apply-letter">Note to the hiring team (optional)</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="apply-letter">Note to the hiring team (optional)</Label>
+                <Button size="xs" variant="ghost" onClick={draftNote} disabled={note.pending}>
+                  {note.pending ? "Drafting…" : "Draft with AI"}
+                </Button>
+              </div>
               <textarea
                 id="apply-letter"
                 rows={4}
@@ -115,6 +131,16 @@ export function ApplyPanel({
                 onChange={(e) => setLetter(e.target.value)}
                 className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               />
+              {noteInfo && (
+                <>
+                  {noteInfo.warnings.map((w) => (
+                    <p key={w} className="text-xs text-muted-foreground">
+                      {w}
+                    </p>
+                  ))}
+                  <ProviderNote provider={noteInfo.provider} audience="candidate" />
+                </>
+              )}
             </div>
             <p className="rounded-lg bg-muted/60 p-2.5 text-xs text-muted-foreground">
               Applying shares your full profile, contact details and the selected resume with{" "}

@@ -1569,6 +1569,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/candidates/me/jobs/{job_id}/match-explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Candidate Explanation */
+        post: operations["candidate_explanation_api_v1_candidates_me_jobs__job_id__match_explanation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/candidates/me/jobs/{job_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Candidate Draft */
+        post: operations["candidate_draft_api_v1_candidates_me_jobs__job_id__draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/candidates/me/jobs/{job_id}/resume-tailoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Candidate Tailoring */
+        post: operations["candidate_tailoring_api_v1_candidates_me_jobs__job_id__resume_tailoring_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company/jobs/{job_id}/candidates/{candidate_id}/match-explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Company Explanation */
+        post: operations["company_explanation_api_v1_company_jobs__job_id__candidates__candidate_id__match_explanation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company/applications/{application_id}/ai-brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Application Brief */
+        post: operations["application_brief_api_v1_company_applications__application_id__ai_brief_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company/applications/{application_id}/interview-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Interview Questions */
+        post: operations["interview_questions_api_v1_company_applications__application_id__interview_questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company/candidates/{candidate_id}/outreach-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Outreach Draft */
+        post: operations["outreach_draft_api_v1_company_candidates__candidate_id__outreach_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -1732,6 +1851,17 @@ export interface components {
         Body_upload_resume_api_v1_candidates_me_resumes_post: {
             /** File */
             file: string;
+        };
+        /** BriefOut */
+        BriefOut: {
+            /** Summary */
+            summary: string;
+            /** Strengths */
+            strengths?: string[];
+            /** Concerns */
+            concerns?: string[];
+            /** Provider */
+            provider: string;
         };
         /** BulkFailure */
         BulkFailure: {
@@ -2246,6 +2376,29 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** DraftIn */
+        DraftIn: {
+            /**
+             * Kind
+             * @default application_note
+             * @enum {string}
+             */
+            kind: "application_note" | "cover_letter";
+        };
+        /** DraftOut */
+        DraftOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "application_note" | "cover_letter";
+            /** Text */
+            text: string;
+            /** Provider */
+            provider: string;
+            /** Warnings */
+            warnings?: string[];
+        };
         /** EducationIn */
         EducationIn: {
             /** Institution */
@@ -2338,6 +2491,21 @@ export interface components {
              */
             id: string;
             source: components["schemas"]["DataSource"];
+        };
+        /** ExplanationOut */
+        ExplanationOut: {
+            /** Summary */
+            summary: string;
+            /** Strengths */
+            strengths?: string[];
+            /** Concerns */
+            concerns?: string[];
+            /** Provider */
+            provider: string;
+            /** Score */
+            score: number;
+            /** Band */
+            band: string;
         };
         /** ForgotPasswordIn */
         ForgotPasswordIn: {
@@ -2538,6 +2706,24 @@ export interface components {
          * @enum {string}
          */
         InterviewOutcome: "pending" | "pass" | "fail";
+        /** InterviewQuestion */
+        InterviewQuestion: {
+            /** Question */
+            question: string;
+            /**
+             * Purpose
+             * @default
+             */
+            purpose: string;
+            /** Skill */
+            skill?: string | null;
+            /**
+             * Kind
+             * @default technical
+             * @enum {string}
+             */
+            kind: "technical" | "behavioral" | "experience" | "motivation";
+        };
         /**
          * InterviewStatus
          * @enum {string}
@@ -2840,6 +3026,10 @@ export interface components {
             highlights: string[];
             /** Gaps */
             gaps: string[];
+            /** Rerank */
+            rerank?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** MatchSummary */
         MatchSummary: {
@@ -3011,6 +3201,21 @@ export interface components {
             key: string;
             /** Done */
             done: boolean;
+        };
+        /** OutreachIn */
+        OutreachIn: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+        };
+        /** OutreachOut */
+        OutreachOut: {
+            /** Message */
+            message: string;
+            /** Provider */
+            provider: string;
         };
         /** OverviewOut */
         OverviewOut: {
@@ -3202,6 +3407,13 @@ export interface components {
             /** Description */
             description: string | null;
         };
+        /** QuestionsOut */
+        QuestionsOut: {
+            /** Questions */
+            questions: components["schemas"]["InterviewQuestion"][];
+            /** Provider */
+            provider: string;
+        };
         /** RecentRole */
         RecentRole: {
             /** Title */
@@ -3385,6 +3597,33 @@ export interface components {
              * Format: date-time
              */
             at: string;
+        };
+        /** TailoringOut */
+        TailoringOut: {
+            /** Suggestions */
+            suggestions: components["schemas"]["TailoringSuggestion"][];
+            /** Emphasize Skills */
+            emphasize_skills: string[];
+            /** Gaps To Address */
+            gaps_to_address: string[];
+            /** Provider */
+            provider: string;
+        };
+        /** TailoringSuggestion */
+        TailoringSuggestion: {
+            /**
+             * Section
+             * @default other
+             * @enum {string}
+             */
+            section: "headline" | "summary" | "experience" | "skills" | "other";
+            /** Suggestion */
+            suggestion: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
         };
         /**
          * TalentCard
@@ -5595,6 +5834,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description Re-rank the top 20 with the LLM */
+                rerank?: boolean;
             };
             header?: never;
             path?: never;
@@ -5747,6 +5988,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description Re-rank the top 20 with the LLM */
+                rerank?: boolean;
             };
             header?: never;
             path: {
@@ -6770,6 +7013,232 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    candidate_explanation_api_v1_candidates_me_jobs__job_id__match_explanation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplanationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    candidate_draft_api_v1_candidates_me_jobs__job_id__draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    candidate_tailoring_api_v1_candidates_me_jobs__job_id__resume_tailoring_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailoringOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_explanation_api_v1_company_jobs__job_id__candidates__candidate_id__match_explanation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplanationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    application_brief_api_v1_company_applications__application_id__ai_brief_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BriefOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    interview_questions_api_v1_company_applications__application_id__interview_questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    outreach_draft_api_v1_company_candidates__candidate_id__outreach_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutreachIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutreachOut"];
+                };
             };
             /** @description Validation Error */
             422: {

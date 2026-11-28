@@ -137,6 +137,18 @@ class OpenAIClient:
             headers={"Authorization": f"Bearer {api_key}"},
         )
 
+    @property
+    def _reasoning(self) -> bool:
+        """Reasoning models (gpt-5, o-series) reject custom temperatures and spend part of
+        the completion budget on hidden reasoning tokens."""
+        return self.model.startswith(("gpt-5", "o1", "o3", "o4"))
+
+    def _sampling(self, temperature: float) -> dict[str, Any]:
+        return {} if self._reasoning else {"temperature": temperature}
+
+    def _budget(self, max_tokens: int) -> int:
+        return max_tokens * 4 if self._reasoning else max_tokens
+
     async def _post(self, path: str, body: dict[str, Any]) -> tuple[dict[str, Any], int]:
         start = time.perf_counter()
         for attempt in range(3):
@@ -175,7 +187,7 @@ class OpenAIClient:
                 {
                     "model": self.model,
                     "messages": messages,
-                    "temperature": 0,
+                    **self._sampling(0),
                     "response_format": {
                         "type": "json_schema",
                         "json_schema": {
@@ -216,8 +228,8 @@ class OpenAIClient:
                     {"role": "system", "content": prompt.system},
                     {"role": "user", "content": user},
                 ],
-                "temperature": 0.4,
-                "max_tokens": max_tokens,
+                **self._sampling(0.4),
+                "max_completion_tokens": self._budget(max_tokens),
             },
         )
         return LLMResult(
@@ -232,8 +244,8 @@ class OpenAIClient:
         body: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
-            "temperature": 0.2,
-            "max_tokens": max_tokens,
+            **self._sampling(0.2),
+            "max_completion_tokens": self._budget(max_tokens),
         }
         if tools:
             body["tools"] = tools

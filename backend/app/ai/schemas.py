@@ -106,3 +106,59 @@ class PreferencePatch(BaseModel):
         ]
         | None
     ) = None
+
+
+# ------------------------------------------------------------------ matching
+
+
+class MatchNarrative(BaseModel):
+    """Plain-language explanation written only from the engine's component data."""
+
+    summary: str = Field(max_length=600)
+    strengths: list[str] = Field(default_factory=list, max_length=5)
+    concerns: list[str] = Field(default_factory=list, max_length=5)
+
+
+class RerankItem(BaseModel):
+    id: str = Field(max_length=64)
+    score: int = Field(ge=0, le=100)
+    reason: str = Field(default="", max_length=200)
+
+
+class RerankResult(BaseModel):
+    items: list[RerankItem] = Field(default_factory=list, max_length=30)
+
+
+# ------------------------------------------------------------------ candidate writing
+
+
+class TailoringSuggestion(BaseModel):
+    section: Literal["headline", "summary", "experience", "skills", "other"] = "other"
+    suggestion: str = Field(max_length=400)
+    reason: str = Field(default="", max_length=300)
+
+
+class ResumeTailoring(BaseModel):
+    suggestions: list[TailoringSuggestion] = Field(default_factory=list, max_length=8)
+    emphasize_skills: list[str] = Field(default_factory=list, max_length=10)
+    gaps_to_address: list[str] = Field(default_factory=list, max_length=8)
+
+
+# ------------------------------------------------------------------ recruiter writing
+
+
+class ApplicationBrief(BaseModel):
+    summary: str = Field(max_length=800)
+    strengths: list[str] = Field(default_factory=list, max_length=6)
+    concerns: list[str] = Field(default_factory=list, max_length=6)
+
+
+class InterviewQuestion(BaseModel):
+    question: str = Field(max_length=400)
+    purpose: str = Field(default="", max_length=300)
+    skill: str | None = Field(default=None, max_length=100)
+    kind: Literal["technical", "behavioral", "experience", "motivation"] = "technical"
+
+
+class InterviewQuestionSet(BaseModel):
+    questions: list[InterviewQuestion] = Field(default_factory=list, max_length=10)

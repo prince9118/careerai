@@ -5,7 +5,7 @@ Status: **Draft for approval** (Milestone 1). Once implemented, the authoritativ
 ## 1. Conventions
 
 - Base path: `/api/v1`. JSON only, except resume upload (multipart) and agent chat (SSE).
-- Auth: session cookies (see [architecture §3.2](architecture.md#32-identity-and-tenancy)). Mutating requests must send `X-CSRF-Token`.
+- Auth: session cookies (see [security and privacy](architecture/04-security-and-privacy.md#authentication)). Mutating requests must send `X-CSRF-Token`.
 - IDs: UUID strings. Timestamps: ISO-8601 UTC.
 - **Pagination**: cursor-based. Request `?limit=20&cursor=<opaque>`. Response `{ "items": [...], "next_cursor": "..." | null }`.
 - **Errors**: `application/problem+json`:
@@ -250,6 +250,22 @@ event: action.proposed    data: {"action_id": "...", "tool": "apply_to_job", "pr
 event: message.completed  data: {"message_id": "...", "usage": {"input_tokens": 0, "output_tokens": 0}}
 event: error              data: {"code": "rate_limited", "detail": "..."}
 ```
+
+## 11a. AI tools (explanations, writing, reranking)
+
+All are `POST` (they spend tokens and write an `ai_runs` row), share the per-user `ai` rate-limit tier, and return `provider` (`openai`, or `offline` when the template version was used).
+
+| Method | Path | Role | Request → Response |
+|---|---|---|---|
+| POST | `/candidates/me/jobs/{job_id}/match-explanation` | C | → `{summary, strengths[], concerns[], score, band, provider}` |
+| POST | `/candidates/me/jobs/{job_id}/draft` | C | `{kind: application_note \| cover_letter}` → `{kind, text, warnings[], provider}` |
+| POST | `/candidates/me/jobs/{job_id}/resume-tailoring` | C | → `{suggestions[{section, suggestion, reason}], emphasize_skills[], gaps_to_address[], provider}` |
+| POST | `/company/jobs/{job_id}/candidates/{candidate_id}/match-explanation` | R | as the candidate version, written for a recruiter |
+| POST | `/company/applications/{id}/ai-brief` | R | → `{summary, strengths[], concerns[], provider}` |
+| POST | `/company/applications/{id}/interview-questions` | R | → `{questions[{question, purpose, skill, kind}], provider}` |
+| POST | `/company/candidates/{candidate_id}/outreach-draft` | R | `{job_id}` → `{message, provider}` |
+
+Reranking is a flag on the existing endpoints: `GET /candidates/me/recommendations?rerank=true` and `GET /company/jobs/{id}/recommended-candidates?rerank=true`. Reranked matches carry `rerank: {score, reason, engine_score}` and `ranking_version: "rank-v1+rerank-v1"`.
 
 ## 12. Notifications & health
 

@@ -61,6 +61,7 @@ def match_out(m: Match) -> MatchOut:
         components=m.components,
         highlights=m.highlights,
         gaps=m.gaps,
+        rerank=m.rerank,
     )
 
 
@@ -132,6 +133,18 @@ async def _candidate_job_pool(db: AsyncSession, c: CandidateFeatures) -> list[uu
     return list(dict.fromkeys(ids))
 
 
+async def ai_consents(db: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, bool]:
+    """AI-processing consent per candidate, answered by Postgres for any context."""
+    if not ids:
+        return {}
+    rows = await db.execute(
+        select(CandidateProfile.id, func.cp_candidate_ai_ok(CandidateProfile.id)).where(
+            CandidateProfile.id.in_(ids)
+        )
+    )
+    return {cid: bool(ok) for cid, ok in rows.all()}
+
+
 async def own_features(db: AsyncSession, ctx: RequestContext) -> CandidateFeatures:
     assert ctx.candidate_id is not None
     feats = await load_candidates(db, [ctx.candidate_id], own=True)
@@ -139,13 +152,30 @@ async def own_features(db: AsyncSession, ctx: RequestContext) -> CandidateFeatur
 
 
 async def recommend_jobs(
-    db: AsyncSession, ctx: RequestContext, limit: int = 20
+    db: AsyncSession, ctx: RequestContext, limit: int = 20, *, rerank: bool = False
 ) -> list[Recommendation]:
     assert ctx.candidate_id is not None
     c = await own_features(db, ctx)
     jobs = await load_jobs(db, await _candidate_job_pool(db, c))
     scored = [(jid, engine.score(c, j, "candidate_to_job")) for jid, j in jobs.items()]
-    ranked = sorted((x for x in scored if x[1].gated is None), key=lambda x: -x[1].score)[:limit]
+    ranked = sorted((x for x in scored if x[1].gated is None), key=lambda x: -x[1].score)
+    if rerank:
+        from app.ai.copilot import candidate_ai_ok
+        from app.modules.matching import rerank as rr
+
+        # The candidate's own features are the anchor: they reach the provider only with
+        # their AI-processing consent. Job facts are public.
+        if await candidate_ai_ok(db, ctx.candidate_id):
+            ranked, _ = await rr.rerank(
+                db,
+                direction="candidate_to_job",
+                anchor=rr.candidate_facts(c, include_salary=True),
+                options=[(jid, m, rr.job_facts(jobs[jid]), True) for jid, m in ranked],
+                user_id=ctx.user_id,
+                company_id=None,
+                subject=("candidate", ctx.candidate_id),
+            )
+    ranked = ranked[:limit]
     cards = {
         card.id: card
         for card in await jobs_service.cards_for(db, [jid for jid, _ in ranked], ctx.candidate_id)
@@ -343,7 +373,12 @@ async def _candidate_pool_for_job(db: AsyncSession, j: JobFeatures) -> list[uuid
 
 
 async def recommend_candidates(
-    db: AsyncSession, ctx: RequestContext, job_id: uuid.UUID, limit: int = 20
+    db: AsyncSession,
+    ctx: RequestContext,
+    job_id: uuid.UUID,
+    limit: int = 20,
+    *,
+    rerank: bool = False,
 ) -> list[CandidateMatch]:
     job = await db.scalar(select(Job).where(Job.id == job_id, Job.company_id == ctx.company_id))
     if job is None:
@@ -352,7 +387,25 @@ async def recommend_candidates(
     j.published = True  # recruiters may preview matches for drafts
     cands = await load_candidates(db, await _candidate_pool_for_job(db, j))
     scored = [(cid, engine.score(c, j, "company_to_candidate")) for cid, c in cands.items()]
-    ranked = sorted((x for x in scored if x[1].gated is None), key=lambda x: -x[1].score)[:limit]
+    ranked = sorted((x for x in scored if x[1].gated is None), key=lambda x: -x[1].score)
+    if rerank:
+        from app.modules.matching import rerank as rr
+
+        head = ranked[: rr.RERANK_N]
+        ok = await ai_consents(db, [cid for cid, _ in head])
+        ranked, _ = await rr.rerank(
+            db,
+            direction="company_to_candidate",
+            anchor=rr.job_facts(j),
+            options=[
+                (cid, m, rr.candidate_facts(cands[cid], include_salary=False), ok.get(cid, False))
+                for cid, m in ranked
+            ],
+            user_id=ctx.user_id,
+            company_id=ctx.company_id,
+            subject=("job", job_id),
+        )
+    ranked = ranked[:limit]
     cards = await _talent_cards(db, [cid for cid, _ in ranked])
     await _log(db, "company_to_candidate", job_id, ranked, ctx.company_id)
     await db.commit()

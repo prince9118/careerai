@@ -7,6 +7,8 @@ import { MatchBadge, MatchExplanation, SkillChips } from "@/components/matching/
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { serverApi } from "@/lib/api/server";
 
+import { AiExplanation } from "@/components/ai/ai-tools";
+
 import { ContactButton } from "./contact-button";
 import { SENIORITY, WORK_MODES, labelOf } from "@/lib/labels";
 
@@ -208,7 +210,10 @@ export default async function CompanyCandidatePage({
                 {jobTitle && <CardDescription>For {jobTitle}</CardDescription>}
               </CardHeader>
               <CardContent>
-                <MatchExplanation match={match} defaultOpen />
+                <div className="grid gap-3">
+                  <MatchExplanation match={match} defaultOpen />
+                  {jobId && <AiExplanation audience="company" jobId={jobId} candidateId={id} />}
+                </div>
               </CardContent>
             </Card>
           )}

@@ -11,10 +11,11 @@ import { DismissButton } from "./dismiss-button";
 
 export const metadata: Metadata = { title: "Recommendations" };
 
-export default async function RecommendationsPage() {
+export default async function RecommendationsPage({ searchParams }: PageProps<"/candidate/recommendations">) {
+  const rerank = (await searchParams).rank === "ai";
   const api = await serverApi();
   const [{ data: recs = [] }, { data: gap }, { data: profile }] = await Promise.all([
-    api.GET("/api/v1/candidates/me/recommendations", { params: { query: { limit: 20 } } }),
+    api.GET("/api/v1/candidates/me/recommendations", { params: { query: { limit: 20, rerank } } }),
     api.GET("/api/v1/candidates/me/skill-gap"),
     api.GET("/api/v1/candidates/me/profile"),
   ]);
@@ -22,11 +23,21 @@ export default async function RecommendationsPage() {
 
   return (
     <div className="grid gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Recommended for you</h1>
-        <p className="text-sm text-muted-foreground">
-          Ranked by skills, experience, role, location and your preferences. Every match explains itself.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Recommended for you</h1>
+          <p className="text-sm text-muted-foreground">
+            {rerank
+              ? "Our matching engine's top picks, re-ranked by AI. Needs AI processing allowed in Settings."
+              : "Ranked by skills, experience, role, location and your preferences. Every match explains itself."}
+          </p>
+        </div>
+        <Link
+          href={rerank ? "/candidate/recommendations" : "/candidate/recommendations?rank=ai"}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          {rerank ? "Standard ranking" : "AI re-rank"}
+        </Link>
       </div>
 
       {thin && (
@@ -62,6 +73,9 @@ export default async function RecommendationsPage() {
                       <MatchBadge score={match.score} band={match.band} />
                       <DismissButton jobId={job.id} />
                     </div>
+                    {typeof match.rerank?.reason === "string" && match.rerank.reason && (
+                      <p className="text-xs text-muted-foreground">AI: {match.rerank.reason}</p>
+                    )}
                     <MatchExplanation match={match} />
                   </div>
                 }

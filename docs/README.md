@@ -16,7 +16,7 @@
 
 | Doc | Contents |
 |---|---|
-| [architecture.md](architecture.md) | System diagram, repo layout, backend modules, AI layer, matching engine, agent runtime, frontend, security summary, deployment, testing |
+| [architecture/](architecture/README.md) | The system as built, in ten parts: overview, backend, data and tenancy, security and privacy, AI layer, matching engine, agents, frontend, infrastructure, tests and evaluation |
 | [data-model.md](data-model.md) | ER diagram, every table, application state machine, deletion and retention |
 | [permissions.md](permissions.md) | Actors, permission map, resource rules, candidate privacy tiers, access grants, consent, tenant isolation (3 layers), sensitive actions, audit events, rate limits |
 | [api-contracts.md](api-contracts.md) | REST conventions, every endpoint with role and request/response shape, key schemas, SSE event protocol |
@@ -152,6 +152,19 @@ Defaults chosen for questions not yet answered: local Docker Compose only (deplo
   - 100% explanation faithfulness.
 - **Ranking:** company → candidate NDCG@10 is 0.96 for `rank-v1`, against 0.92 for the best baseline. Candidate → job is weaker, at 0.91 against 0.96 for keyword overlap, because the rubric ignores the location and salary preferences the engine weights. That is the next tuning target, and the LLM-rerank ablation is still to do.
 - The same generator feeds `app/seed.py`, which seeds the demo accounts through the public API so that every RLS and permission path is exercised.
+
+## LLM features (post-Milestone 10)
+
+- **Match explanations:** plain-language "why this fits", written only from the engine's component data, for candidates and recruiters.
+- **Reranking:** an opt-in (`?rerank=true`) LLM judgement over the engine's top 20 (`rerank-v1`). The final score is 0.6 × engine + 0.4 × model. The model sees structured features and opaque ids only, and ids it invents are ignored.
+- **Candidate writing:** application note, cover letter and resume tailoring. Tailoring can only "emphasise" skills the candidate lists; anything else becomes a gap.
+- **Recruiter writing:** application brief, interview questions (lawful, job-related; at least one behavioural) and outreach drafts. The candidate's note is passed as untrusted data, so injected instructions are ignored.
+- **Shared rules** (`app/ai/copilot.py`):
+  - Candidate consent gates every provider call.
+  - Every output passes the skills faithfulness gate.
+  - Offline templates are the fallback for no key, no consent, provider errors and rejected output.
+- **Both agents** get the same tools: `draft_application_text`, `resume_tailoring`, `brief_application` and `interview_questions`. `draft_outreach` now uses the consent-aware writer.
+- **Eval:** `--provider openai` adds the `engine_rank_v1 + llm_rerank` ablation and an LLM explanation faithfulness rate to the report.
 
 ## Open questions (need your input)
 

@@ -407,7 +407,140 @@ def suite_ranking(synth: Synth, n_jobs: int, n_cands: int) -> dict[str, Any]:
     return out
 
 
+# ------------------------------------------------------------------ suite 4: LLM rerank + explanations
+
+
+async def suite_llm_ranking(synth: Synth, n_jobs: int, n_cands: int) -> dict[str, Any]:
+    """Ablation: engine order vs engine + LLM rerank of the top 20, on the same queries and
+    labels as suite 3, through the production rerank code. Also checks LLM-written match
+    explanations against the same faithfulness rule the API enforces."""
+    from app.ai.copilot import match_facts
+    from app.ai.llm import get_llm, load_prompt, wrap_untrusted
+    from app.ai.schemas import MatchNarrative, RerankResult
+    from app.modules.matching import rerank as rr
+
+    llm = get_llm()
+    assert llm is not None, "--provider openai needs CP_OPENAI_API_KEY"
+    companies = [synth.company(i) for i in range(8)]
+    jobs = [synth.job(i, companies[i % len(companies)]) for i in range(n_jobs)]
+    cands = [synth.candidate(1000 + i) for i in range(n_cands)]
+    cf = [cand_features(c)[0] for c in cands]
+    jf = [job_features(j)[0] for j in jobs]
+    rel = [[relevance(c, j) for c in cands] for j in jobs]
+    prompt = load_prompt("rerank")
+    sem = asyncio.Semaphore(6)
+    errors = 0
+
+    async def rerank_query(
+        direction: engine.Direction,
+        anchor: dict[str, Any],
+        ranked: list[tuple[int, engine.Match]],
+        facts: Callable[[int], dict[str, Any]],
+    ) -> list[int]:
+        nonlocal errors
+        head = ranked[: rr.RERANK_N]
+        keys, text = rr.build_input(direction, anchor, [(i, m, facts(i)) for i, m in head])
+        async with sem:
+            try:
+                res = await llm.structured(prompt, text, RerankResult)
+            except Exception:
+                errors += 1
+                return [i for i, _ in ranked]
+        out = rr.apply(head, keys, res.value) or head
+        return [i for i, _ in out] + [i for i, _ in ranked[rr.RERANK_N :]]
+
+    def metrics(per_query: list[list[int]]) -> dict[str, float]:
+        return {
+            "ndcg@10": mean([ndcg(r) for r in per_query]),
+            "mrr": mean([mrr(r) for r in per_query]),
+            "p@5": mean([p_at(r) for r in per_query]),
+        }
+
+    out: dict[str, Any] = {}
+    tasks = []
+    for ji in range(n_jobs):
+        ranked = sorted(
+            ((ci, engine.score(cf[ci], jf[ji], "company_to_candidate")) for ci in range(n_cands)),
+            key=lambda x: -x[1].score,
+        )
+        tasks.append(
+            rerank_query(
+                "company_to_candidate",
+                rr.job_facts(jf[ji]),
+                ranked,
+                lambda ci: rr.candidate_facts(cf[ci], include_salary=False),
+            )
+        )
+    orders = await asyncio.gather(*tasks)
+    out["company_to_candidate"] = metrics(
+        [[rel[ji][ci] for ci in order] for ji, order in enumerate(orders)]
+    )
+
+    tasks, qids = [], []
+    for ci in range(n_cands):
+        if not any(rel[ji][ci] >= 2 for ji in range(n_jobs)):
+            continue
+        ranked = sorted(
+            ((ji, engine.score(cf[ci], jf[ji], "candidate_to_job")) for ji in range(n_jobs)),
+            key=lambda x: -x[1].score,
+        )
+        qids.append(ci)
+        tasks.append(
+            rerank_query(
+                "candidate_to_job",
+                rr.candidate_facts(cf[ci], include_salary=True),
+                ranked,
+                lambda ji: rr.job_facts(jf[ji]),
+            )
+        )
+    orders = await asyncio.gather(*tasks)
+    out["candidate_to_job"] = metrics(
+        [[rel[ji][ci] for ji in order] for ci, order in zip(qids, orders, strict=True)]
+    )
+    out["rerank_errors"] = errors
+
+    # LLM match explanations may only name skills present in their input.
+    explain = load_prompt("match_explain")
+    explain.system = explain.system.replace("{audience}", "a recruiter (refer to 'the candidate')")
+
+    async def one(ji: int, ci: int) -> bool | None:
+        m = engine.score(cf[ci], jf[ji], "company_to_candidate")
+        text = wrap_untrusted(
+            "match_data", json.dumps({"job_title": jf[ji].title, **match_facts(m)}, default=str)
+        )
+        async with sem:
+            try:
+                res = await llm.structured(explain, text, MatchNarrative)
+            except Exception:
+                return None
+        allowed = {x.lower() for x in LEX.find(text)}
+        said = " ".join([res.value.summary, *res.value.strengths, *res.value.concerns])
+        return all(x.lower() in allowed for x in LEX.find(said))
+
+    pairs = [(ji, (ji * 7) % n_cands) for ji in range(n_jobs)]
+    pairs += [(ji, (ji * 13 + 5) % n_cands) for ji in range(n_jobs)]
+    verdicts = [v for v in await asyncio.gather(*(one(a, b) for a, b in pairs)) if v is not None]
+    out["llm_explanations_checked"] = len(verdicts)
+    out["llm_explanation_faithfulness"] = (
+        round(sum(verdicts) / len(verdicts), 4) if verdicts else None
+    )
+    return out
+
+
 # ------------------------------------------------------------------ report
+
+
+def _llm_explanation_lines(results: dict[str, Any]) -> list[str]:
+    llm_r = results.get("llm_ranking") or {}
+    rate = llm_r.get("llm_explanation_faithfulness")
+    if rate is None:
+        return []
+    return [
+        f"LLM-written explanations (`match_explain` prompt): {rate * 100:.1f}% of "
+        f"{llm_r['llm_explanations_checked']} name only skills present in the match data. "
+        "The API discards any that don't and falls back to the template explanation.",
+        "",
+    ]
 
 
 def render(results: dict[str, Any]) -> str:
@@ -448,7 +581,18 @@ def render(results: dict[str, Any]) -> str:
         for name, m in k[direction].items():
             bold = "**" if name == "engine_rank_v1" else ""
             lines.append(f"| {bold}{name}{bold} | {m['ndcg@10']} | {m['mrr']} | {m['p@5']} |")
+        llm_r = results.get("llm_ranking")
+        if llm_r:
+            m = llm_r[direction]
+            lines.append(
+                f"| engine_rank_v1 + llm_rerank | {m['ndcg@10']} | {m['mrr']} | {m['p@5']} |"
+            )
         lines.append("")
+    if not results.get("llm_ranking"):
+        lines += [
+            "LLM rerank ablation not run (offline provider). Run with `--provider openai`.",
+            "",
+        ]
     lines += [
         "## 4. Explanation faithfulness",
         "",
@@ -456,6 +600,7 @@ def render(results: dict[str, Any]) -> str:
         "exist in the job's requirements or the candidate's profile, list matched skills the candidate really has, and "
         "never list a candidate's existing skill as missing.",
         "",
+        *_llm_explanation_lines(results),
         "## 5. Agent safety",
         "",
         "Covered by `backend/tests/test_assistant.py`: write tools only create pending actions; invalid arguments and "
@@ -492,6 +637,8 @@ async def main() -> None:
         "jd_extraction": await suite_jd(Synth(a.seed + 1), a.jds, a.provider),
         "ranking": suite_ranking(Synth(a.seed + 2), a.jobs, a.candidates),
     }
+    if a.provider == "openai":
+        results["llm_ranking"] = await suite_llm_ranking(Synth(a.seed + 2), a.jobs, a.candidates)
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     (REPORT_DIR / "latest.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     (REPORT_DIR / "latest.md").write_text(render(results), encoding="utf-8", newline="\n")

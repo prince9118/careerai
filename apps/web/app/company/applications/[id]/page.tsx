@@ -10,6 +10,8 @@ import { serverApi } from "@/lib/api/server";
 import type { MatchOut } from "@/lib/api/types";
 import { formatPeriod } from "@/lib/labels";
 
+import { ApplicationAiCard } from "@/components/ai/ai-tools";
+
 import { InterviewsCard } from "./interviews-card";
 import { NotesCard } from "./notes-card";
 import { StageActions } from "./stage-actions";
@@ -204,6 +206,7 @@ export default async function CompanyApplicationPage({ params }: PageProps<"/com
         </div>
 
         <aside className="grid content-start gap-6">
+          {!snap.deleted && <ApplicationAiCard applicationId={app.id} />}
           {match && (
             <Card>
               <CardHeader>

@@ -538,23 +538,39 @@ async def _outreach(db: AsyncSession, ctx: RequestContext, a: OutreachArgs) -> T
     from sqlalchemy import select
 
     from app.modules.companies.models import Company
-    from app.modules.jobs.models import Job
     from app.modules.matching.service import candidate_view
 
+    if a.job_id is not None:
+        from app.modules.aitools.service import outreach_draft
+
+        draft, provider = await outreach_draft(db, ctx, a.candidate_id, a.job_id)
+        return ToolResult({"draft": draft, "provider": provider}, "Drafted an outreach message")
     v = await candidate_view(db, ctx, a.candidate_id)
     company = await db.scalar(select(Company.name).where(Company.id == ctx.company_id))
-    job_title = None
-    if a.job_id:
-        job_title = await db.scalar(
-            select(Job.title).where(Job.id == a.job_id, Job.company_id == ctx.company_id)
-        )
     skills = ", ".join(v.top_skills[:3]) or "your background"
     draft = (
-        f"Hi! I'm with {company}. Your experience as {v.title or 'an engineer'} with {skills} stood out"
-        + (f", and I think you'd be a great fit for our {job_title} role" if job_title else "")
-        + ". Would you be open to a short conversation?"
+        f"Hi, I'm with {company}. Your experience as {v.title or 'an engineer'} with {skills} "
+        "stood out. Would you be open to a short conversation?"
     )
-    return ToolResult({"draft": draft}, "Drafted an outreach message")
+    return ToolResult({"draft": draft, "provider": "offline"}, "Drafted an outreach message")
+
+
+class ApplicationArgs(BaseModel):
+    application_id: uuid.UUID
+
+
+async def _brief(db: AsyncSession, ctx: RequestContext, a: ApplicationArgs) -> ToolResult:
+    from app.modules.aitools.service import application_brief
+
+    b = await application_brief(db, ctx, a.application_id)
+    return ToolResult(b.model_dump(), "Summarised the application")
+
+
+async def _questions(db: AsyncSession, ctx: RequestContext, a: ApplicationArgs) -> ToolResult:
+    from app.modules.aitools.service import interview_questions
+
+    q = await interview_questions(db, ctx, a.application_id)
+    return ToolResult(q.model_dump(), f"Prepared {len(q.questions)} interview questions")
 
 
 async def _preview_contact(db: AsyncSession, ctx: RequestContext, a: ContactArgs) -> dict[str, Any]:
@@ -604,6 +620,26 @@ async def _move(db: AsyncSession, ctx: RequestContext, a: MoveArgs) -> ToolResul
         actor_type=ActorType.agent,
     )
     return ToolResult({"stage": a.to_stage.value}, f"Moved to {a.to_stage.value}")
+
+
+class DraftArgs(BaseModel):
+    job_id: uuid.UUID
+    kind: Literal["application_note", "cover_letter"] = "application_note"
+
+
+async def _draft(db: AsyncSession, ctx: RequestContext, a: DraftArgs) -> ToolResult:
+    from app.modules.aitools.service import candidate_draft
+
+    d = await candidate_draft(db, ctx, a.job_id, a.kind)
+    label = "cover letter" if a.kind == "cover_letter" else "application note"
+    return ToolResult(d.model_dump(), f"Drafted a {label}")
+
+
+async def _tailor(db: AsyncSession, ctx: RequestContext, a: JobArgs) -> ToolResult:
+    from app.modules.aitools.service import candidate_tailoring
+
+    t = await candidate_tailoring(db, ctx, a.job_id)
+    return ToolResult(t.model_dump(), f"{len(t.suggestions)} resume suggestions")
 
 
 R: Literal["recruiter"] = "recruiter"
@@ -694,5 +730,47 @@ register(
         _move,
         write=True,
         preview=_preview_move,
+    )
+)
+
+register(
+    Tool(
+        "draft_application_text",
+        "Draft (not send) an application note or cover letter for a job, from the user's "
+        "real profile. Show it to the user to edit.",
+        DraftArgs,
+        P.application_create,
+        "career",
+        _draft,
+    )
+)
+register(
+    Tool(
+        "resume_tailoring",
+        "Suggestions for tailoring the user's resume to one job, plus skill gaps.",
+        JobArgs,
+        P.resume_manage_own,
+        "career",
+        _tailor,
+    )
+)
+register(
+    Tool(
+        "brief_application",
+        "An evidence-based summary of one application: strengths and concerns.",
+        ApplicationArgs,
+        P.application_view,
+        R,
+        _brief,
+    )
+)
+register(
+    Tool(
+        "interview_questions",
+        "Job-related interview questions for one application, targeting claimed skills and gaps.",
+        ApplicationArgs,
+        P.interview_manage,
+        R,
+        _questions,
     )
 )

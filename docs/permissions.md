@@ -98,6 +98,9 @@ Rules:
 Recorded with a version in `consents`:
 - `terms` and `privacy`: required at registration.
 - `ai_processing`: required before a resume is parsed, profile embeddings are generated, or the assistant is used. The consent text states that resume content is sent to OpenAI for processing. Without it, the candidate can still fill in the profile by hand and browse jobs, but gets keyword-only search and no AI features.
+- **AI features over candidate data follow the candidate's `ai_processing` consent, whoever asks.** Match explanations, reranking, application briefs, interview questions and outreach drafts send candidate data to the provider only if that candidate consented. Otherwise the deterministic template version is returned. Companies can't read consents under RLS, so `cp_candidate_ai_ok(candidate)` (`SECURITY DEFINER`) answers with a boolean, and only for a candidate the caller can already see or who applied to them.
+- **Data minimisation in AI prompts:** writing prompts drop email, phone, links and city. Recruiter-side prompts also drop the candidate's name. Rerank prompts carry structured features only (no name, employer or free text), and company-direction rerank never includes salary expectations.
+- **Faithfulness gate:** any AI output that names a taxonomy skill absent from its input is discarded and logged as `rejected` in `ai_runs`. Candidate drafts additionally flag job skills the candidate does not list.
 - `discoverability`: required to set `visibility=discoverable`. Withdrawing it sets visibility back to private.
 
 ## 5. Tenant isolation

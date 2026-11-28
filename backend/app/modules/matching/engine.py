@@ -119,6 +119,7 @@ class Match:
     highlights: list[str]
     gaps: list[str]
     ranking_version: str = RANKING_VERSION
+    rerank: dict[str, object] | None = None  # {"score", "reason", "engine_score"} when reranked
 
 
 # ------------------------------------------------------------------ helpers

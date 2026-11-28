@@ -1,0 +1,76 @@
+# 8. Frontend
+
+[← Architecture index](README.md)
+
+`apps/web` is one Next.js 16.4 App Router application (React 19, TypeScript, Tailwind 4, shadcn/ui on Base UI). It serves the landing page, the auth pages and both portals.
+
+## Configuration
+
+`next.config.ts`:
+
+- `output: "standalone"`, for a small Docker image.
+- `cacheComponents: true`: dynamic data must be read inside `<Suspense>`, so session-dependent parts of each page stream in, while the static shell renders immediately.
+- `rewrites()`: `/api/*` → `API_URL` (FastAPI). The browser only ever talks to the web origin, so auth cookies are first-party.
+
+## Routing and access
+
+| Layer | Where | Does |
+|---|---|---|
+| `proxy.ts` | Next.js 16 "proxy" (formerly middleware) | If the access cookie is missing but a refresh cookie exists, calls `/auth/refresh` and forwards the new cookies **before** rendering. If the refresh fails, clears cookies. Sends visitors with no session on a protected route to `/login?next=…` |
+| `PortalGate` | `components/portal/portal-gate.tsx`, in each portal layout | Server-side check of `/auth/me`: candidates only in `/candidate/*`; company members with a company only in `/company/*`; others are redirected to their own portal or onboarding |
+| `safe-redirect.ts` | Login and onboarding | Only same-site relative `next=` targets are followed |
+
+The API is the security boundary. These layers only route people to the right place.
+
+### Routes
+
+| Public and auth | Candidate portal | Company portal |
+|---|---|---|
+| `/` landing | `/candidate/dashboard` | `/company/dashboard` |
+| `/login`, `/register` | `/candidate/profile` | `/company/jobs`, `/company/jobs/new`, `/company/jobs/[id]` |
+| `/onboarding` | `/candidate/resume` | `/company/talent` |
+| `/verify-email`, `/forgot-password`, `/reset-password` | `/candidate/jobs`, `/candidate/jobs/[id]` | `/company/candidates/[id]` |
+| `/invite/[token]` | `/candidate/recommendations` | `/company/applications`, `/company/applications/[id]` |
+| | `/candidate/applications` | `/company/analytics` |
+| | `/candidate/assistant` | `/company/assistant` |
+| | `/candidate/settings` | `/company/profile`, `/company/settings` |
+
+## Data fetching
+
+- **Server Components** fetch through `serverApi()` (`lib/api/server.ts`). It forwards the visitor's cookies, and also echoes the CSRF cookie as `X-CSRF-Token`, because some reads are POSTs (talent search).
+- **Client Components** use `api` (`lib/api/client.ts`). It runs in the browser on the same origin and adds `X-CSRF-Token` from the cookie to every unsafe request. If the access token expires mid-session, a `401` triggers a single shared `/auth/refresh`, which concurrent requests wait on, and then the request is retried once.
+- **Mutations** go through `useAction()` (`lib/use-action.ts`): a pending flag, a toast with the server's `detail` on error, then `router.refresh()` so Server Components re-render with fresh data. The design draft planned TanStack Query; refresh-after-mutation turned out to be enough.
+- **Polling** is used where work is asynchronous: the resume page polls until parsing finishes.
+- **Streaming chat:** `components/assistant/chat.tsx` reads the SSE stream with `fetch` and renders `tool.completed` cards and `action.proposed` confirmation cards.
+
+## Typed API contract
+
+`npm run api:types` runs `openapi-typescript` against the running API's `/api/v1/openapi.json` and writes `lib/api/schema.d.ts`. Both clients are `openapi-fetch` instances typed with it. Paths, parameters, bodies and responses are all type-checked, so a backend contract change becomes a frontend compile error. `lib/api/types.ts` re-exports common schema types and holds `problemMessage()`.
+
+## Components
+
+| Folder | Contents |
+|---|---|
+| `components/ui/` | shadcn/ui primitives (Base UI): button, card, dialog, dropdown, input, select, table, tabs… |
+| `components/portal/` | Shell, navigation, account menu, `PortalGate` |
+| `components/jobs/` | Job card, metadata, save button |
+| `components/matching/` | Match badge, explanation with score breakdown, talent card |
+| `components/applications/` | Stage badges, labels, rejection reasons |
+| `components/assistant/` | Chat with streaming, tool cards and confirmation cards |
+| `components/ai/` | AI widgets: `AiExplanation`, `WritingTools`, `ApplicationAiCard`, note and outreach draft hooks, `ProviderNote` |
+| `components/charts/` | Single-series bar chart with a table view (analytics) |
+| `components/notifications-bell.tsx` | Unread count and dropdown |
+
+### AI in the UI
+
+AI is always something the user **asks for**: a button such as "Explain in plain words", "Draft a cover letter", "Tailor my resume", "Draft with AI", "Summarise", "Interview questions", or "AI re-rank". Results appear inline and are editable, and `ProviderNote` labels each one as written by AI or as a template. Candidates are told that allowing AI processing in Settings gets them the AI version. The re-rank toggles are links (`?rank=ai`), so the server renders them and the state is shareable.
+
+## Next.js 16 specifics worth knowing
+
+- **`<Activity>` keeps hidden routes mounted** during client navigation. Form fields use `useId()` for unique ids, and E2E locators filter with `{ visible: true }` where two instances of a page can exist.
+- `usePathname()` and other dynamic reads sit inside `<Suspense>` on dynamic routes, as `cacheComponents` requires.
+- `PageProps<"/route/[id]">` types come from `next typegen`, which `npm run typecheck` runs first.
+
+## Accessibility and theming
+
+Semantic landmarks and headings, labelled form controls, `aria-live` regions for AI results, keyboard-reachable dialogs (Base UI), and a visible focus ring. Light and dark themes use CSS variables. The analytics chart uses one validated series colour in each theme and always has a table alternative.

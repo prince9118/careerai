@@ -8,6 +8,7 @@ import { JobMeta } from "@/components/jobs/job-meta";
 import { Markdown } from "@/components/markdown";
 
 import { ApplyPanel } from "./apply-panel";
+import { AiExplanation, WritingTools } from "@/components/ai/ai-tools";
 import { MatchBadge, MatchExplanation } from "@/components/matching/match-explanation";
 import { SaveJobButton } from "@/components/jobs/save-job-button";
 import { Badge } from "@/components/ui/badge";
@@ -78,6 +79,7 @@ export default async function CandidateJobPage({ params }: PageProps<"/candidate
               gated={!!match?.gated}
             />
           )}
+          {!applied && <WritingTools jobId={job.id} />}
           {match && (
             <Card>
               <CardHeader>
@@ -92,7 +94,10 @@ export default async function CandidateJobPage({ params }: PageProps<"/candidate
                     {match.gated.replace("dealbreaker:", "")}).
                   </p>
                 ) : (
-                  <MatchExplanation match={match} />
+                  <div className="grid gap-3">
+                    <MatchExplanation match={match} />
+                    <AiExplanation audience="candidate" jobId={job.id} />
+                  </div>
                 )}
               </CardContent>
             </Card>

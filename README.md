@@ -25,6 +25,8 @@ A two-sided AI recruitment platform. Candidates find relevant roles and companie
 - Resume upload (PDF/DOCX, content-sniffed). It is parsed by the LLM with consent, otherwise by a local parser, and the candidate reviews suggested changes before import.
 - Hybrid (semantic + keyword) job search, saved jobs, explained recommendations ("For you") and skill-gap analysis.
 - Apply with a note; track applications with a simple progress view, upcoming interviews and withdrawal. Manage which companies can see the full profile.
+- AI writing help per job: plain-language match explanations, a cover-letter draft, an application-note draft, and resume-tailoring suggestions that never invent skills.
+- Optional AI re-ranking of recommendations.
 - Career assistant: a streaming chat agent that searches jobs, explains matches and drafts applications. Every write needs a confirmation card.
 
 **Company portal**
@@ -33,10 +35,22 @@ A two-sided AI recruitment platform. Candidates find relevant roles and companie
 - Talent search with anonymised candidate cards, top matches per job, and contact requests that unlock the full profile when the candidate accepts.
 - Applications pipeline: stage transitions (single and bulk), rejection reasons, interviews with outcomes, private notes, resume access, and candidate notifications.
 - Hiring analytics: overview, per-job funnel and stage conversion.
+- AI assist on each application: an evidence-based summary and interview questions aimed at claimed skills and gaps. AI outreach drafts for contact requests, plain-language match explanations, and optional AI re-ranking of top matches.
 - Recruiter assistant: shortlists candidates, summarises applications and moves stages, all behind confirmation.
 
 **Quality**
 - An evaluation harness for resume parsing, JD extraction, ranking (NDCG@10 / MRR / P@5 against baselines) and explanation faithfulness. See the [latest report](eval/reports/latest.md).
+
+## Turning on the LLM features
+
+Every AI feature has a deterministic offline version, so the app works without a key. To use OpenAI, put the key in a `.env` file at the repo root (gitignored) and restart:
+
+```bash
+echo "CP_OPENAI_API_KEY=sk-..." >> .env
+docker compose up -d api worker
+```
+
+AI features use a candidate's data only if that candidate allowed AI processing in Settings (the demo candidate has). The model defaults to `gpt-4.1-mini`; override it with `CP_OPENAI_CHAT_MODEL`. Every call is logged in `ai_runs`, with tokens and cost.
 
 ## Demo accounts
 
@@ -71,10 +85,10 @@ cd apps/web && npm install && npm run dev
 ## Tests
 
 ```bash
-cd backend && uv run pytest           # 342 tests: auth, RLS, authorization matrix, profiles, jobs, AI, matching, applications, agents
+cd backend && uv run pytest           # 372 tests: auth, RLS, authorization matrix, profiles, jobs, AI, matching, applications, agents
 cd backend && uv run ruff check . && uv run mypy app
 cd apps/web && npm run lint && npm run typecheck && npm run build
-cd apps/web && npm run e2e            # Playwright against the running stack (12 end-to-end journeys)
+cd apps/web && npm run e2e            # Playwright against the running stack (13 end-to-end tests)
 cd backend && uv run python -m app.eval.run   # writes eval/reports/latest.md
 ```
 
@@ -82,7 +96,7 @@ cd backend && uv run python -m app.eval.run   # writes eval/reports/latest.md
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
+- [Architecture](docs/architecture/README.md): overview, backend, data and tenancy, security, AI layer, matching engine, agents, frontend, infrastructure, quality
 - [Data model & ER diagram](docs/data-model.md)
 - [Permissions, tenancy & privacy](docs/permissions.md)
 - [API contracts](docs/api-contracts.md)
