@@ -1,0 +1,52 @@
+import { Suspense } from "react";
+
+import { Logo } from "@/components/brand";
+import { Skeleton } from "@/components/ui/skeleton";
+
+import { NavLinks, type NavItem } from "./nav-links";
+import { PortalGate, type Portal } from "./portal-gate";
+import { UserMenu } from "./user-menu";
+
+/**
+ * Static chrome renders instantly; everything that reads the session streams in
+ * behind Suspense boundaries (required with Cache Components).
+ */
+export function PortalShell({
+  portal,
+  nav,
+  children,
+}: {
+  portal: Portal;
+  nav: NavItem[];
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
+          <Logo href={`/${portal}/dashboard`} />
+          <NavLinks items={nav} />
+          <div className="ml-auto">
+            <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
+              <UserMenu />
+            </Suspense>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+        <Suspense fallback={<PageSkeleton />}>
+          <PortalGate portal={portal}>{children}</PortalGate>
+        </Suspense>
+      </main>
+    </div>
+  );
+}
+
+function PageSkeleton() {
+  return (
+    <div className="grid gap-4">
+      <Skeleton className="h-8 w-64" />
+      <Skeleton className="h-40 w-full" />
+    </div>
+  );
+}
