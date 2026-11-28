@@ -5,7 +5,8 @@
 | 1. Architecture and design | ✅ Approved 2026-11-28 |
 | 2. Auth and RBAC | ✅ Complete: see [Milestone 2 notes](#milestone-2-implementation-notes) |
 | 3. Candidate portal foundation | ✅ Complete |
-| 4. Company portal foundation | Next |
+| 4. Company portal foundation | ✅ Complete |
+| 5. Resume and JD intelligence | Next |
 
 | Doc | Contents |
 |---|---|
@@ -75,6 +76,14 @@ Defaults chosen for questions not yet answered: local Docker Compose only (deplo
 - `app/core/tasks.py`: background tasks run *inline* (Render free), via *Celery* (compose), or *eager* (tests).
 - RLS: every candidate-owned table has an owner-only policy keyed on `app.candidate_id`.
 - Frontend form ids use `useId()`: Next 16 keeps visited routes mounted, so name-based ids collided across pages.
+
+## Milestone 4 implementation notes
+
+- Jobs: draft → published ⇄ closed → archived. Publishing requires confirmed requirements (at least one required skill) and a description of 50 or more characters. Only admins archive jobs or delete drafts. Every transition is audited.
+- Public job search (keyword for now; semantic search arrives in Milestone 7) with keyset pagination. Hidden salaries are never returned. A candidate's saved jobs are private to them.
+- RLS: companies see all their own jobs; everyone sees only published jobs; `job_skills` follow their job.
+- `CP_RATE_LIMIT_SCALE` multiplies every rate limit. It is 1 in production and 10 in the local Compose stack, so E2E runs that create many accounts from one IP still pass.
+- Next 16: `usePathname()` counts as request data on dynamic routes, so the nav's active-state component sits inside `<Suspense>`.
 
 ## Open questions (need your input)
 

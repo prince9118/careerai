@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     task_backend: Literal["inline", "celery", "eager"] = "inline"
     rate_limit_backend: Literal["redis", "memory", "disabled"] = "redis"
+    # Multiplies every limit. 1 in production; raised for local/E2E stacks where many test
+    # accounts register from one IP.
+    rate_limit_scale: float = 1.0
 
     jwt_secret: SecretStr = SecretStr(_DEV_SECRET)
     access_token_ttl_seconds: int = 900

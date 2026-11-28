@@ -7,6 +7,23 @@ import { cn } from "@/lib/utils";
 
 export type NavItem = { href: string; label: string };
 
+/** Same links without active-state highlighting (Suspense fallback: no URL access). */
+export function StaticNavLinks({ items }: { items: NavItem[] }) {
+  return (
+    <nav className="hidden items-center gap-1 sm:flex" aria-label="Main">
+      {items.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground"
+        >
+          {item.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export function NavLinks({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
   return (

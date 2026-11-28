@@ -129,3 +129,15 @@ class SalaryPeriod(StrEnum):
     year = "year"
     month = "month"
     hour = "hour"
+
+
+class JobStatus(StrEnum):
+    draft = "draft"
+    published = "published"
+    closed = "closed"
+    archived = "archived"
+
+
+class SkillImportance(StrEnum):
+    required = "required"
+    preferred = "preferred"

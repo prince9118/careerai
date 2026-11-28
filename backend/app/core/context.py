@@ -159,3 +159,17 @@ def require_company(*perms: Permission):
 
 
 CandidateContext = Annotated[RequestContext, Depends(require_candidate)]
+
+
+async def optional_context(
+    request: Request, db: Annotated[AsyncSession, Depends(get_db)]
+) -> RequestContext | None:
+    """The caller's context when signed in, else None (for public endpoints)."""
+    if not request.cookies.get(ACCESS_COOKIE):
+        return None
+    try:
+        return await get_context(request, db)
+    except AppError as e:
+        if e.status == 401:
+            return None
+        raise

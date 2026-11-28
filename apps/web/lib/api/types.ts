@@ -59,3 +59,11 @@ export type PrivacyOut = Schemas["PrivacyOut"];
 export type ConsentOut = Schemas["ConsentOut"];
 export type BlockedCompany = Schemas["BlockedCompany"];
 export type ResumeOut = Schemas["ResumeOut"];
+
+export type JobCard = Schemas["JobCard"];
+export type JobDetail = Schemas["JobDetail"];
+export type CompanyJobOut = Schemas["CompanyJobOut"];
+export type JobIn = Schemas["JobIn"];
+export type JobUpdate = Schemas["JobUpdate"];
+export type RequirementIn = Schemas["RequirementIn"];
+export type JobStatus = CompanyJobOut["status"];

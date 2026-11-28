@@ -41,6 +41,7 @@ services:
       CP_SMTP_HOST: mailpit
       CP_SMTP_PORT: "1025"
       CP_FRONTEND_URL: http://localhost:3000
+      CP_RATE_LIMIT_SCALE: "10"
     depends_on:
       postgres: { condition: service_healthy }
 

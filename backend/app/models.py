@@ -14,6 +14,7 @@ from app.modules.candidates.models import (
 )
 from app.modules.companies.models import Company, CompanyInvitation, CompanyMember
 from app.modules.identity.models import AuthSession, Consent, User, UserToken
+from app.modules.jobs.models import Job, JobSkill, SavedJob
 from app.modules.skills.models import Skill
 
 __all__ = [
@@ -30,8 +31,11 @@ __all__ = [
     "CompanyInvitation",
     "CompanyMember",
     "Consent",
+    "Job",
+    "JobSkill",
     "Resume",
     "ResumeFile",
+    "SavedJob",
     "Skill",
     "User",
     "UserToken",

@@ -7,6 +7,7 @@ from typing import Protocol
 
 from fastapi import Request
 
+from app.core.config import settings
 from app.core.errors import AppError
 
 
@@ -75,8 +76,9 @@ TIERS: dict[str, list[tuple[int, int]]] = {
 
 async def enforce(request: Request, tier: str, key: str) -> None:
     limiter: RateLimiter = request.app.state.rate_limiter
+    scale = settings.rate_limit_scale
     for limit, window in TIERS[tier]:
-        retry = await limiter.hit(f"{tier}:{window}:{key}", limit, window)
+        retry = await limiter.hit(f"{tier}:{window}:{key}", max(1, int(limit * scale)), window)
         if retry:
             raise AppError(
                 429,

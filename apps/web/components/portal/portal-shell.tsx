@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Logo } from "@/components/brand";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { NavLinks, type NavItem } from "./nav-links";
+import { NavLinks, StaticNavLinks, type NavItem } from "./nav-links";
 import { PortalGate, type Portal } from "./portal-gate";
 import { UserMenu } from "./user-menu";
 
@@ -25,7 +25,10 @@ export function PortalShell({
       <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
           <Logo href={`/${portal}/dashboard`} />
-          <NavLinks items={nav} />
+          {/* usePathname() is request data on dynamic routes, so it needs a boundary. */}
+          <Suspense fallback={<StaticNavLinks items={nav} />}>
+            <NavLinks items={nav} />
+          </Suspense>
           <div className="ml-auto">
             <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
               <UserMenu />

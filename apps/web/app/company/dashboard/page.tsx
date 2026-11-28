@@ -13,7 +13,12 @@ export default async function CompanyDashboard() {
   const me = await getMe();
   if (!me?.company) return null; // PortalGate has already redirected
   const api = await serverApi();
-  const { data: members = [] } = await api.GET("/api/v1/company/members");
+  const [{ data: members = [] }, { data: jobs = [] }] = await Promise.all([
+    api.GET("/api/v1/company/members"),
+    api.GET("/api/v1/company/jobs"),
+  ]);
+  const openJobs = jobs.filter((j) => j.status === "published").length;
+  const drafts = jobs.filter((j) => j.status === "draft").length;
   const isAdmin = me.company.role === "admin";
 
   return (
@@ -40,9 +45,18 @@ export default async function CompanyDashboard() {
         <Card>
           <CardHeader>
             <CardDescription>Open jobs</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">0</CardTitle>
+            <CardTitle className="text-3xl tabular-nums">{openJobs}</CardTitle>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">Job posting arrives next.</CardContent>
+          <CardContent className="flex items-center gap-3 text-sm text-muted-foreground">
+            <Link href="/company/jobs" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              Manage jobs
+            </Link>
+            {drafts > 0 && (
+              <span>
+                {drafts} draft{drafts === 1 ? "" : "s"}
+              </span>
+            )}
+          </CardContent>
         </Card>
         <Card>
           <CardHeader>
@@ -64,7 +78,8 @@ export default async function CompanyDashboard() {
             body: "Invite recruiters and admins; every change is audited.",
             done: true,
           },
-          { title: "Job posting", body: "AI-assisted descriptions with confirmed requirements." },
+          { title: "Job posting", body: "Draft, confirm requirements, publish and close jobs.", done: true },
+          { title: "AI job descriptions", body: "Generate descriptions and extract requirements with AI." },
           { title: "Talent discovery", body: "Semantic search over consenting candidates." },
           { title: "Ranked recommendations", body: "Explained candidate matches for each job." },
           { title: "Hiring pipeline", body: "Shortlist, interview and hire with full history." },

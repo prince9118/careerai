@@ -11,7 +11,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from tests.conftest import API, Actors
+from tests.conftest import API, Actors, make_job
 
 ADMIN, RECRUITER = "admin", "recruiter"
 
@@ -26,6 +26,15 @@ COMPANY_ROUTES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
     ("POST", "/company/invitations"): (ADMIN, {"email": "matrix@example.com"}),
     ("DELETE", "/company/invitations/{invitation_id}"): (ADMIN, None),
     ("GET", "/company/audit-logs"): (ADMIN, None),
+    ("GET", "/company/jobs"): (RECRUITER, None),
+    ("POST", "/company/jobs"): (RECRUITER, {"title": "Matrix job"}),
+    ("GET", "/company/jobs/{job_id}"): (RECRUITER, None),
+    ("PATCH", "/company/jobs/{job_id}"): (RECRUITER, {"title": "Renamed"}),
+    ("PUT", "/company/jobs/{job_id}/requirements"): (RECRUITER, {"skills": [{"name": "Python"}]}),
+    ("POST", "/company/jobs/{job_id}/publish"): (RECRUITER, None),
+    ("POST", "/company/jobs/{job_id}/close"): (RECRUITER, None),
+    ("POST", "/company/jobs/{job_id}/archive"): (ADMIN, None),
+    ("DELETE", "/company/jobs/{job_id}"): (ADMIN, None),
 }
 
 
@@ -47,6 +56,9 @@ async def _fill(path: str, actors: Actors, tenant: str) -> str:
     me = actors.recruiter_a_me if tenant == "a" else actors.recruiter_b_me
     if "{user_id}" in path:
         path = path.replace("{user_id}", me["id"])
+    if "{job_id}" in path:
+        job = await make_job(admin, publish=path.endswith("/close"))
+        path = path.replace("{job_id}", job["id"])
     if "{invitation_id}" in path:
         r = await admin.post(
             f"{API}/company/invitations", json={"email": f"pending-{tenant}@example.com"}

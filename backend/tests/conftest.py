@@ -240,3 +240,36 @@ async def actors(make_client: ClientFactory, outbox: list[Any]) -> Actors:
     a.company_b = await create_company(a.admin_b, "Company B")
     a.recruiter_b_me = await invite_and_join(a.admin_b, a.recruiter_b, outbox)
     return a
+
+
+JOB_DESCRIPTION = (
+    "We are hiring a backend engineer to design and build reliable APIs, data pipelines and "
+    "services that power our product."
+)
+
+
+async def make_job(
+    client: httpx.AsyncClient,
+    title: str = "Backend Engineer",
+    skills: list[dict[str, Any]] | None = None,
+    publish: bool = False,
+    **fields: Any,
+) -> dict[str, Any]:
+    body = {"title": title, "description_md": JOB_DESCRIPTION, "work_mode": "remote"} | fields
+    r = await client.post(f"{API}/company/jobs", json=body)
+    assert r.status_code == 201, r.text
+    job = r.json()
+    r = await client.put(
+        f"{API}/company/jobs/{job['id']}/requirements",
+        json={
+            "skills": skills
+            or [{"name": "Python"}, {"name": "PostgreSQL", "importance": "preferred"}]
+        },
+    )
+    assert r.status_code == 200, r.text
+    job = r.json()
+    if publish:
+        r = await client.post(f"{API}/company/jobs/{job['id']}/publish")
+        assert r.status_code == 200, r.text
+        job = r.json()
+    return job
