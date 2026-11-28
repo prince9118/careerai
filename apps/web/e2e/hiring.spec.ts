@@ -72,7 +72,10 @@ test("apply → pipeline → interview → offer, with notifications and analyti
   // The candidate sees the upcoming interview (it leaves the list once it has an outcome)
   await cand.goto("/candidate/applications");
   await expect(
-    cand.getByRole("listitem").filter({ hasText: title }).getByText(/technical interview/i),
+    cand
+      .getByRole("listitem")
+      .filter({ hasText: title })
+      .getByText(/technical interview/i),
   ).toBeVisible();
   await expect(
     page.getByText("Interviewing", { exact: true }).filter({ visible: true }).first(),

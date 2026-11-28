@@ -101,7 +101,10 @@ export function StageActions({ applicationId, allowed }: { applicationId: string
               variant="destructive"
               disabled={pending}
               onClick={async () => {
-                const ok = await move("rejected", { reason_code: reason as TransitionBody["reason_code"], reason_text: note.trim() || null });
+                const ok = await move("rejected", {
+                  reason_code: reason as TransitionBody["reason_code"],
+                  reason_text: note.trim() || null,
+                });
                 if (ok) setRejecting(false);
               }}
             >
