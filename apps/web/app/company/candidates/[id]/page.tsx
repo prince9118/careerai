@@ -6,6 +6,8 @@ import { ArrowLeftIcon, LockIcon, UserRoundIcon } from "lucide-react";
 import { MatchBadge, MatchExplanation, SkillChips } from "@/components/matching/match-explanation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { serverApi } from "@/lib/api/server";
+
+import { ContactButton } from "./contact-button";
 import { SENIORITY, WORK_MODES, labelOf } from "@/lib/labels";
 
 export const metadata: Metadata = { title: "Candidate" };
@@ -18,9 +20,11 @@ export default async function CompanyCandidatePage({
   const sp = await searchParams;
   const jobId = typeof sp.job === "string" ? sp.job : undefined;
   const api = await serverApi();
-  const { data: c } = await api.GET("/api/v1/company/candidates/{candidate_id}", {
-    params: { path: { candidate_id: id } },
-  });
+  const [{ data: c }, { data: companyJobs = [] }] = await Promise.all([
+    api.GET("/api/v1/company/candidates/{candidate_id}", { params: { path: { candidate_id: id } } }),
+    api.GET("/api/v1/company/jobs", { params: { query: { status: "published" } } }),
+  ]);
+  const jobs = companyJobs.map((j) => ({ id: j.id, title: j.title }));
   if (!c) notFound();
 
   let match = null;
@@ -62,15 +66,86 @@ export default async function CompanyCandidatePage({
         </div>
       </div>
 
-      <Card>
-        <CardContent className="flex items-start gap-3 text-sm">
-          <LockIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <p className="text-muted-foreground">
-            Name, contact details, employers and resume stay hidden until this candidate applies to one of
-            your jobs or accepts a contact request.
-          </p>
-        </CardContent>
-      </Card>
+      {c.full ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{c.full.full_name}</CardTitle>
+            <CardDescription>
+              Shared with your company because they applied or accepted your request.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 text-sm">
+            <p>
+              <a href={`mailto:${c.full.email}`} className="underline-offset-4 hover:underline">
+                {c.full.email}
+              </a>
+              {c.full.phone ? ` · ${c.full.phone}` : ""}
+              {c.full.location_city ? ` · ${c.full.location_city}` : ""}
+            </p>
+            {c.full.summary && <p className="whitespace-pre-line">{c.full.summary}</p>}
+            <div className="flex flex-wrap gap-2">
+              {c.full.links.map((l) => (
+                <a
+                  key={l.url}
+                  href={l.url}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="rounded-lg border px-2.5 py-1 hover:bg-muted"
+                >
+                  {l.label}
+                </a>
+              ))}
+              {c.full.resumes
+                .filter((r) => r.is_primary)
+                .map((r) => (
+                  <a
+                    key={r.id}
+                    href={`/api/v1/company/candidates/${id}/resumes/${r.id}/file`}
+                    className="rounded-lg border px-2.5 py-1 hover:bg-muted"
+                  >
+                    Resume: {r.filename}
+                  </a>
+                ))}
+            </div>
+            {c.full.experiences.length > 0 && (
+              <ul className="grid gap-1">
+                {c.full.experiences.map((e, i) => (
+                  <li key={i}>
+                    <span className="font-medium">{e.title}</span> · {e.company_name}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {c.applications.length > 0 && (
+              <p className="text-muted-foreground">
+                Applied to:{" "}
+                {c.applications.map((a, i) => (
+                  <span key={a.application_id}>
+                    {i > 0 && ", "}
+                    <Link
+                      href={`/company/applications/${a.application_id}`}
+                      className="underline-offset-4 hover:underline"
+                    >
+                      {a.job_title}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardContent className="flex flex-wrap items-center gap-3 text-sm">
+            <LockIcon className="size-4 shrink-0 text-muted-foreground" />
+            <p className="flex-1 text-muted-foreground">
+              Name, contact details, employers and resume stay hidden until this candidate applies to one of
+              your jobs or accepts a contact request.
+            </p>
+            <ContactButton candidateId={id} jobs={jobs} defaultJobId={jobId} />
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="grid content-start gap-6">

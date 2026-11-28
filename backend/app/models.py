@@ -2,6 +2,16 @@
 
 from app.ai.models import AIRun
 from app.core.db import Base
+from app.modules.applications.models import (
+    Application,
+    ApplicationEvent,
+    ApplicationNote,
+    CandidateAccessGrant,
+    ContactRequest,
+    Interview,
+    Notification,
+)
+from app.modules.assistant.models import AgentMemory, Conversation, Message, PendingAction
 from app.modules.audit.models import AuditLog
 from app.modules.candidates.models import (
     CandidateCompanyBlock,
@@ -26,9 +36,14 @@ from app.modules.skills.models import Skill
 
 __all__ = [
     "AIRun",
+    "AgentMemory",
+    "Application",
+    "ApplicationEvent",
+    "ApplicationNote",
     "AuditLog",
     "AuthSession",
     "Base",
+    "CandidateAccessGrant",
     "CandidateCompanyBlock",
     "CandidateEducation",
     "CandidateEmbedding",
@@ -40,10 +55,16 @@ __all__ = [
     "CompanyInvitation",
     "CompanyMember",
     "Consent",
+    "ContactRequest",
+    "Conversation",
+    "Interview",
     "Job",
     "JobEmbedding",
     "JobInteraction",
     "JobSkill",
+    "Message",
+    "Notification",
+    "PendingAction",
     "RecommendationLog",
     "Resume",
     "ResumeFile",

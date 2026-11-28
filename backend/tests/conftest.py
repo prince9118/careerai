@@ -273,3 +273,30 @@ async def make_job(
         assert r.status_code == 200, r.text
         job = r.json()
     return job
+
+
+async def make_application(company_admin: httpx.AsyncClient, tenant: str) -> tuple[str, str]:
+    """A published job in the admin's company, one applicant and one interview.
+    Returns (application_id, interview_id)."""
+    from datetime import UTC, datetime, timedelta
+
+    job = await make_job(company_admin, title=f"Matrix {tenant}", publish=True)
+    c = httpx.AsyncClient(
+        transport=company_admin._transport,
+        base_url="http://test",
+        event_hooks={"request": [_add_csrf]},
+    )
+    try:
+        await register(c, "candidate")
+        r = await c.post(f"{API}/applications", json={"job_id": job["id"]})
+        assert r.status_code == 201, r.text
+        app_id = r.json()["id"]
+    finally:
+        await c.aclose()
+    when = (datetime.now(UTC) + timedelta(days=3)).isoformat()
+    r = await company_admin.post(
+        f"{API}/company/applications/{app_id}/interviews",
+        json={"kind": "screen", "scheduled_at": when},
+    )
+    assert r.status_code == 201, r.text
+    return app_id, r.json()["id"]

@@ -33,8 +33,8 @@ export default async function CandidateDashboard() {
           { title: "Job browsing", body: "Search, filter and save published roles.", done: true },
           { title: "Semantic search", body: "Search by meaning, not just keywords.", done: true },
           { title: "Recommendations", body: "Ranked, explained matches with skill gaps.", done: true },
-          { title: "Career assistant", body: "Chat about roles, gaps and applications." },
-          { title: "Applications", body: "Apply and track every application's status." },
+          { title: "Career assistant", body: "Chat about roles, gaps and applications.", done: true },
+          { title: "Applications", body: "Apply and track every application's status.", done: true },
         ]}
       />
     </div>

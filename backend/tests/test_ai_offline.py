@@ -114,3 +114,17 @@ def test_malformed_docx_is_a_clean_extraction_error() -> None:
             buf.getvalue(),
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         )
+
+
+def test_parse_resume_company_on_its_own_line() -> None:
+    text = (
+        "Sam Lee\nPlatform Engineer\nsam@example.com\n\nExperience\nTidewater Systems\n"
+        "Software Engineer, Backend, October 2024 to present\n- Built APIs\n"
+        "Larkspur Technologies\nPlatform Engineer, March 2020 to September 2024\n- Ran Kubernetes\n"
+    )
+    r = parse_resume(text, LEX)
+    assert [(e.title, e.company_name) for e in r.experiences] == [
+        ("Software Engineer, Backend", "Tidewater Systems"),
+        ("Platform Engineer", "Larkspur Technologies"),
+    ]
+    assert r.experiences[0].is_current and r.experiences[1].end_date == date(2024, 9, 1)

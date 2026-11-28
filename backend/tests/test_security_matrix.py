@@ -11,7 +11,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from tests.conftest import API, Actors, make_job
+from tests.conftest import API, Actors, make_application, make_job
 
 ADMIN, RECRUITER = "admin", "recruiter"
 
@@ -40,6 +40,33 @@ COMPANY_ROUTES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
     ("GET", "/company/jobs/{job_id}/recommended-candidates"): (RECRUITER, None),
     ("POST", "/company/talent/search"): (RECRUITER, {}),
     ("GET", "/company/candidates/{candidate_id}"): (RECRUITER, None),
+    ("GET", "/company/applications"): (RECRUITER, None),
+    ("GET", "/company/applications/{application_id}"): (RECRUITER, None),
+    # The fixture schedules an interview, so the application is already "interviewing".
+    ("POST", "/company/applications/{application_id}/transition"): (
+        RECRUITER,
+        {"to_stage": "offer"},
+    ),
+    ("POST", "/company/applications/bulk-transition"): (
+        RECRUITER,
+        {"application_ids": ["00000000-0000-7000-8000-000000000000"], "to_stage": "screening"},
+    ),
+    ("POST", "/company/applications/{application_id}/notes"): (RECRUITER, {"body": "Matrix note"}),
+    ("POST", "/company/applications/{application_id}/interviews"): (
+        RECRUITER,
+        {"kind": "screen", "scheduled_at": "2030-01-01T10:00:00Z"},
+    ),
+    ("PATCH", "/company/interviews/{interview_id}"): (RECRUITER, {"feedback": "ok"}),
+    ("GET", "/company/interviews"): (RECRUITER, None),
+    ("POST", "/company/candidates/{candidate_id}/contact-requests"): (
+        RECRUITER,
+        {"message": "Hello from the matrix test"},
+    ),
+    ("GET", "/company/contact-requests"): (RECRUITER, None),
+    ("GET", "/company/candidates/{candidate_id}/resumes/{resume_id}/file"): (RECRUITER, None),
+    ("GET", "/company/analytics/overview"): (RECRUITER, None),
+    ("GET", "/company/analytics/funnel"): (RECRUITER, None),
+    ("GET", "/company/analytics/jobs"): (RECRUITER, None),
 }
 
 
@@ -65,6 +92,13 @@ async def _fill(path: str, actors: Actors, tenant: str) -> str:
         import uuid as _uuid
 
         path = path.replace("{candidate_id}", str(_uuid.uuid4()))
+    if "{resume_id}" in path:
+        import uuid as _uuid
+
+        path = path.replace("{resume_id}", str(_uuid.uuid4()))
+    if "{application_id}" in path or "{interview_id}" in path:
+        app_id, interview_id = await make_application(admin, tenant)
+        path = path.replace("{application_id}", app_id).replace("{interview_id}", interview_id)
     if "{job_id}" in path:
         job = await make_job(admin, publish=path.endswith("/close"))
         path = path.replace("{job_id}", job["id"])
@@ -141,6 +175,9 @@ async def test_allowed_role_succeeds(route: tuple[str, str], actors: Actors) -> 
     r = await _call(c, method, await _fill(path, actors, "a"), body)
     if "{candidate_id}" in path:
         assert r.status_code == 404, r.text  # authorised, but no such visible candidate
+        return
+    if route == ("POST", "/company/applications/bulk-transition"):
+        assert r.status_code == 200 and r.json()["failed"], r.text  # unknown id fails per item
         return
     assert r.status_code < 300, r.text
 

@@ -1,0 +1,89 @@
+{
+  "generated_at": "2026-11-28 18:00 UTC",
+  "provider": "offline",
+  "seed": 7,
+  "resume_parsing": {
+    "n": 60,
+    "name_accuracy": 1.0,
+    "email_accuracy": 1.0,
+    "experience_count_accuracy": 1.0,
+    "experience_recall": 1.0,
+    "start_year_accuracy": 0.9929,
+    "education_recall": 1.0,
+    "skills_precision": 0.9564,
+    "skills_recall": 0.9955,
+    "skills_f1": 0.9742,
+    "p50_latency_ms": 1.7,
+    "failures": 0
+  },
+  "jd_extraction": {
+    "n": 30,
+    "skills_precision": 0.8321,
+    "skills_recall": 1.0,
+    "skills_f1": 0.9076,
+    "importance_accuracy": 1.0,
+    "years_range_accuracy": 1.0,
+    "salary_accuracy": 1.0,
+    "work_mode_accuracy": 1.0,
+    "failures": 0
+  },
+  "ranking": {
+    "n_jobs": 30,
+    "n_candidates": 60,
+    "relevant_pairs": 208,
+    "company_to_candidate": {
+      "keyword_jaccard": {
+        "ndcg@10": 0.9156,
+        "mrr": 0.9417,
+        "p@5": 0.86,
+        "queries": 30
+      },
+      "embedding_only": {
+        "ndcg@10": 0.8615,
+        "mrr": 0.9028,
+        "p@5": 0.8467,
+        "queries": 30
+      },
+      "skills_only": {
+        "ndcg@10": 0.9158,
+        "mrr": 0.95,
+        "p@5": 0.8533,
+        "queries": 30
+      },
+      "engine_rank_v1": {
+        "ndcg@10": 0.9634,
+        "mrr": 1.0,
+        "p@5": 0.8533,
+        "queries": 30
+      }
+    },
+    "candidate_to_job": {
+      "keyword_jaccard": {
+        "ndcg@10": 0.9595,
+        "mrr": 0.9874,
+        "p@5": 0.7849,
+        "queries": 53
+      },
+      "embedding_only": {
+        "ndcg@10": 0.8762,
+        "mrr": 0.923,
+        "p@5": 0.7358,
+        "queries": 53
+      },
+      "skills_only": {
+        "ndcg@10": 0.9546,
+        "mrr": 0.978,
+        "p@5": 0.7849,
+        "queries": 53
+      },
+      "engine_rank_v1": {
+        "ndcg@10": 0.9142,
+        "mrr": 0.9583,
+        "p@5": 0.7283,
+        "queries": 53
+      }
+    },
+    "explanation_faithfulness": 1.0,
+    "explanations_checked": 1800
+  }
+}

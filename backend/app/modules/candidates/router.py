@@ -274,8 +274,10 @@ async def make_primary(resume_id: uuid.UUID, ctx: CandidateContext, db: DB) -> N
 
 
 @router.delete(f"{ME}/resumes/{{resume_id}}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_resume(resume_id: uuid.UUID, ctx: CandidateContext, db: DB) -> None:
-    await service.delete_resume(db, ctx, resume_id)
+async def delete_resume(
+    resume_id: uuid.UUID, ctx: CandidateContext, db: DB, force: bool = False
+) -> None:
+    await service.delete_resume(db, ctx, resume_id, force)
 
 
 @router.get(f"{ME}/resumes/{{resume_id}}/file", response_class=Response)

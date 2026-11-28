@@ -67,9 +67,55 @@ class CandidateEducationView(BaseModel):
     field_of_study: str | None
 
 
+class FullExperience(BaseModel):
+    title: str
+    company_name: str
+    industry: str | None
+    start_date: str
+    end_date: str | None
+    is_current: bool
+    description: str | None
+
+
+class FullEducation(BaseModel):
+    institution: str
+    degree: str | None
+    field_of_study: str | None
+
+
+class ResumeRef(BaseModel):
+    id: uuid.UUID
+    filename: str
+    is_primary: bool
+
+
+class CompanyApplicationRef(BaseModel):
+    application_id: uuid.UUID
+    job_id: uuid.UUID
+    job_title: str
+    stage: str
+
+
+class FullProfile(BaseModel):
+    """Shown only while the company holds an active access grant."""
+
+    full_name: str
+    email: str
+    phone: str | None
+    links: list[dict[str, str]]
+    location_city: str | None
+    headline: str | None
+    summary: str | None
+    experiences: list[FullExperience]
+    educations: list[FullEducation]
+    resumes: list[ResumeRef]
+
+
 class CandidateView(TalentCard):
     skills: list[CandidateSkillView]
     education: list[CandidateEducationView]
+    full: FullProfile | None = None
+    applications: list[CompanyApplicationRef] = []
 
 
 class TalentSearchIn(BaseModel):

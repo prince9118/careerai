@@ -2,6 +2,7 @@
 
     python -m app.cli bootstrap-db   # ensure the API's non-owner login role exists
     python -m app.cli seed-skills    # upsert the curated skills taxonomy
+    python -m app.cli seed-demo      # idempotent demo companies, jobs and candidates
 
 Run as the database owner (CP_MIGRATION_DATABASE_URL / CP_DB_OWNER_URL) before migrations.
 """
@@ -78,11 +79,17 @@ def seed_skills() -> int:
     return 0
 
 
-COMMANDS = {"bootstrap-db": bootstrap_db, "seed-skills": seed_skills}
+def seed_demo() -> int:
+    from app.seed import main as seed_main
+
+    return seed_main(sys.argv[2:])
+
+
+COMMANDS = {"bootstrap-db": bootstrap_db, "seed-skills": seed_skills, "seed-demo": seed_demo}
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1 or argv[0] not in COMMANDS:
+    if not argv or argv[0] not in COMMANDS:
         print(f"usage: python -m app.cli [{'|'.join(COMMANDS)}]", file=sys.stderr)
         return 2
     return COMMANDS[argv[0]]()

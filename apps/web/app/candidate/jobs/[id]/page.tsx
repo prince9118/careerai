@@ -6,6 +6,8 @@ import { ArrowLeftIcon, Building2Icon } from "lucide-react";
 import { postedAgo } from "@/components/jobs/job-card";
 import { JobMeta } from "@/components/jobs/job-meta";
 import { Markdown } from "@/components/markdown";
+
+import { ApplyPanel } from "./apply-panel";
 import { MatchBadge, MatchExplanation } from "@/components/matching/match-explanation";
 import { SaveJobButton } from "@/components/jobs/save-job-button";
 import { Badge } from "@/components/ui/badge";
@@ -17,10 +19,13 @@ export const metadata: Metadata = { title: "Job" };
 export default async function CandidateJobPage({ params }: PageProps<"/candidate/jobs/[id]">) {
   const { id } = await params;
   const api = await serverApi();
-  const [{ data: job }, { data: match }] = await Promise.all([
+  const [{ data: job }, { data: match }, { data: apps = [] }, { data: resumes = [] }] = await Promise.all([
     api.GET("/api/v1/jobs/{job_id}", { params: { path: { job_id: id } } }),
     api.GET("/api/v1/jobs/{job_id}/match", { params: { path: { job_id: id } } }),
+    api.GET("/api/v1/candidates/me/applications"),
+    api.GET("/api/v1/candidates/me/resumes"),
   ]);
+  const applied = apps.find((a) => a.job.id === id);
   if (!job) notFound();
   const required = job.requirements.filter((r) => r.importance === "required");
   const preferred = job.requirements.filter((r) => r.importance === "preferred");
@@ -64,6 +69,15 @@ export default async function CandidateJobPage({ params }: PageProps<"/candidate
           </CardContent>
         </Card>
         <div className="grid content-start gap-6">
+          {job && (
+            <ApplyPanel
+              jobId={job.id}
+              companyName={job.company.name}
+              appliedStatus={applied?.status ?? null}
+              resumes={resumes}
+              gated={!!match?.gated}
+            />
+          )}
           {match && (
             <Card>
               <CardHeader>

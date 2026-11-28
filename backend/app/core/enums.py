@@ -141,3 +141,66 @@ class JobStatus(StrEnum):
 class SkillImportance(StrEnum):
     required = "required"
     preferred = "preferred"
+
+
+class ApplicationStage(StrEnum):
+    applied = "applied"
+    screening = "screening"
+    shortlisted = "shortlisted"
+    interviewing = "interviewing"
+    offer = "offer"
+    hired = "hired"
+    rejected = "rejected"
+    withdrawn = "withdrawn"
+
+
+TERMINAL_STAGES = frozenset(
+    {ApplicationStage.hired, ApplicationStage.rejected, ApplicationStage.withdrawn}
+)
+
+
+class ApplicationSource(StrEnum):
+    applied = "applied"
+    sourced = "sourced"
+
+
+class GrantSource(StrEnum):
+    application = "application"
+    contact_request = "contact_request"
+
+
+class ContactStatus(StrEnum):
+    pending = "pending"
+    accepted = "accepted"
+    declined = "declined"
+    expired = "expired"
+
+
+class InterviewKind(StrEnum):
+    screen = "screen"
+    technical = "technical"
+    onsite = "onsite"
+    final = "final"
+    other = "other"
+
+
+class InterviewStatus(StrEnum):
+    scheduled = "scheduled"
+    completed = "completed"
+    cancelled = "cancelled"
+    no_show = "no_show"
+
+
+class InterviewOutcome(StrEnum):
+    pending = "pending"
+    passed = "pass"
+    failed = "fail"
+
+
+class RejectionReason(StrEnum):
+    skills = "skills"
+    experience = "experience"
+    location = "location"
+    compensation = "compensation"
+    position_filled = "position_filled"
+    other = "other"

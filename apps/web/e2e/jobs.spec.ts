@@ -72,6 +72,8 @@ test("recruiter publishes a job and a candidate finds and saves it", async ({ pa
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByText("Job closed")).toBeVisible();
   await cand.goto(`/candidate/jobs?q=${encodeURIComponent(jobTitle)}`);
-  await expect(cand.getByText("No jobs match these filters.")).toBeVisible();
+  // Semantic search may still surface other roles; the closed job must not appear.
+  await expect(cand.getByRole("heading", { name: "Jobs", level: 1 })).toBeVisible();
+  await expect(cand.getByRole("link", { name: jobTitle })).toHaveCount(0);
   await ctx.close();
 });

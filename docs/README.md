@@ -7,9 +7,12 @@
 | 3. Candidate portal foundation | ✅ Complete |
 | 4. Company portal foundation | ✅ Complete |
 | 5. Resume and JD intelligence | ✅ Complete |
-| 6. AI agents | Next |
+| 6. AI agents | ✅ Complete |
 | 7. Semantic search | ✅ Complete (built before 6: the agents use it) |
 | 8. Two-way matching engine | ✅ Complete |
+| 9. Applications and recruitment workflows | ✅ Complete |
+| 10. LLM evaluation and ranking benchmarks | ✅ Complete: see the [report](../eval/reports/latest.md) |
+| 11. Testing, security, deployment | In progress |
 
 | Doc | Contents |
 |---|---|
@@ -120,10 +123,40 @@ Defaults chosen for questions not yet answered: local Docker Compose only (deplo
 - **Other features:** hybrid job search (60% semantic, 40% keyword), skill-gap analysis using counterfactual re-scoring ("adding X lifts these jobs from A to B"), and dismissals.
 - **Fix:** server-side API calls now forward the visitor's CSRF token, which read-style POSTs such as talent search need.
 
+## Milestone 9 implementation notes
+
+- **State machine** (`app/modules/applications/service.py`, `TRANSITIONS`): applied → screening → shortlisted → interviewing → offer → hired, with rejected and withdrawn as terminal states (an admin can reopen a rejected application to screening). Every move writes an `application_events` row and an audit entry.
+- **Candidates see coarse statuses** (submitted, in review, interviewing, offer, hired, not selected, withdrawn), never internal stages, notes or rejection reason codes.
+- **Access grants:** applying, or accepting a contact request, grants that company the full profile. The candidate can revoke the grant in Settings. `cp_company_has_grant()` enforces it in RLS.
+- **Notifications** are written through `cp_notify_company()` (`SECURITY DEFINER`), so a candidate's action can notify company members without reading company rows.
+- **Interviews** (kind, time, location, outcome) move the application to interviewing. The candidate sees upcoming interviews (time, kind, link), never feedback.
+- **Bulk transitions** apply per application and report a per-item result; invalid moves don't abort the batch.
+- **Analytics:** stage-reach funnel, conversion and median days in stage per job, shown as a single-series bar chart with a table view.
+
+## Milestone 6 implementation notes
+
+- **Runtime** (`app/modules/assistant/runtime.py`): a tool loop over a registry of typed tools (Pydantic arguments, required permission, read or write). The model only sees tools the caller may use.
+- **Writes need confirmation:** a write tool creates a `PendingAction` (expires after 10 minutes) and the UI shows a confirmation card. Confirming re-checks permissions and runs it once; other users can't confirm it.
+- **Streaming:** SSE events `tool.started`, `tool.completed`, `action.proposed`, `message.delta`, `message.completed` and `error`; at most a fixed number of tool steps per turn.
+- **Privacy:** conversations, messages and memories are owner-only under RLS. Tool output is passed to the model as data, never as instructions.
+- **No API key:** an offline intent router handles common requests, so the chat works in local development and CI.
+- **Deviation:** long-term memory is limited to explicit "remember that…" facts the user can view and delete. There is no automatic summarisation.
+
+## Milestone 10 implementation notes
+
+- `backend/app/eval/` builds synthetic datasets from a fixed seed: 60 resumes in 3 layouts and 3 date formats, rendered to PDF; 30 job descriptions; and a 30 × 60 graded relevance set. No real people's data is used.
+- `uv run python -m app.eval.run [--provider openai]` writes [eval/reports/latest.md](../eval/reports/latest.md) and a JSON twin.
+- **Results (offline provider):**
+  - Resume skills F1 0.97 and experience recall 1.0.
+  - JD skill precision 0.83 and recall 1.0.
+  - 100% explanation faithfulness.
+- **Ranking:** company → candidate NDCG@10 is 0.96 for `rank-v1`, against 0.92 for the best baseline. Candidate → job is weaker, at 0.91 against 0.96 for keyword overlap, because the rubric ignores the location and salary preferences the engine weights. That is the next tuning target, and the LLM-rerank ablation is still to do.
+- The same generator feeds `app/seed.py`, which seeds the demo accounts through the public API so that every RLS and permission path is exercised.
+
 ## Open questions (need your input)
 
-1. **Production hosting.** Proposed: Vercel (web) + Render (API, worker, beat) + Neon or Supabase Postgres + Upstash Redis + Cloudflare R2. Do you have accounts or preferences? Note: the Vercel connector in this environment needs authorising.
+1. ~~Production hosting~~: decided. Render all-in-one (`render.yaml`); see [deployment.md](deployment.md).
 2. **Budget.** OpenAI spend for development, eval runs and the live demo. Default daily token caps are in permissions.md §8. Hosting free tiers sleep; paid tiers cost about $20–40/month.
 3. **Market and locale.** Single currency and country set to start (e.g. US/USD, or India/INR), or multi-currency from day one? This affects salary matching and seeded data.
-4. **Email.** Real transactional email in production (Resend / Postmark), or console/Mailpit only plus auto-verified demo accounts?
+4. ~~Email~~: decided. Resend in production, Mailpit locally.
 5. **Demo video.** I can't record a video. I can provide a scripted Playwright walkthrough that records screen video plus a narration script; you would record or voice the final video.

@@ -58,7 +58,11 @@ ignore = ["S101", "B008", "RUF012"]
 # Resume/JD heuristics deliberately match en/em dashes and non-breaking spaces.
 "app/ai/offline.py" = ["RUF001", "E501"]
 "app/ai/extract_text.py" = ["RUF001"]
-"app/modules/matching/engine.py" = ["RUF001"]  # en dashes in user-facing ranges
+"app/modules/matching/engine.py" = ["RUF001"]
+"app/modules/assistant/*.py" = ["E501"]  # user-facing reply templates
+# Deterministic synthetic data: seeded PRNG by design, long template strings, en dashes.
+"app/eval/*.py" = ["S311", "E501", "RUF001"]
+"app/seed.py" = ["S311", "E501"]  # en dashes in user-facing ranges
 
 [tool.mypy]
 python_version = "3.12"

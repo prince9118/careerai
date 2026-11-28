@@ -487,10 +487,102 @@ async def candidate_view(
             )
         )
     ).all()
-    return CandidateView(
+    view = CandidateView(
         **cards[candidate_id].model_dump(),
         skills=[
             CandidateSkillView(name=n, years=float(y) if y is not None else None) for n, y in skills
         ],
         education=[CandidateEducationView(degree=d, field_of_study=f) for d, f in edu if d or f],
     )
+    return await _with_full_profile(db, ctx, candidate_id, view)
+
+
+async def _with_full_profile(
+    db: AsyncSession, ctx: RequestContext, candidate_id: uuid.UUID, view: CandidateView
+) -> CandidateView:
+    from app.modules.applications.models import Application
+    from app.modules.applications.service import has_active_grant
+    from app.modules.audit import service as audit
+    from app.modules.candidates.models import Resume
+    from app.modules.identity.models import User
+    from app.modules.matching.schemas import (
+        CompanyApplicationRef,
+        FullEducation,
+        FullExperience,
+        FullProfile,
+        ResumeRef,
+    )
+
+    assert ctx.company_id is not None
+    apps = (
+        await db.execute(
+            select(Application.id, Application.job_id, Job.title, Application.stage)
+            .join(Job, Job.id == Application.job_id)
+            .where(
+                Application.company_id == ctx.company_id, Application.candidate_id == candidate_id
+            )
+        )
+    ).all()
+    view.applications = [
+        CompanyApplicationRef(application_id=a, job_id=j, job_title=t, stage=s.value)
+        for a, j, t, s in apps
+    ]
+    if not await has_active_grant(db, ctx.company_id, candidate_id):
+        return view
+    p = await db.get(CandidateProfile, candidate_id)
+    assert p is not None
+    user = await db.get(User, p.user_id)
+    exps = (
+        await db.scalars(
+            select(CandidateExperience)
+            .where(CandidateExperience.candidate_id == candidate_id)
+            .order_by(CandidateExperience.is_current.desc(), CandidateExperience.start_date.desc())
+        )
+    ).all()
+    edus = (
+        await db.scalars(
+            select(CandidateEducation).where(CandidateEducation.candidate_id == candidate_id)
+        )
+    ).all()
+    resumes = (
+        await db.scalars(
+            select(Resume).where(Resume.candidate_id == candidate_id, Resume.deleted_at.is_(None))
+        )
+    ).all()
+    view.access = "full"
+    view.full = FullProfile(
+        full_name=user.full_name if user else "",
+        email=user.email if user else "",
+        phone=p.phone,
+        links=p.links or [],
+        location_city=p.location_city,
+        headline=p.headline,
+        summary=p.summary,
+        experiences=[
+            FullExperience(
+                title=e.title,
+                company_name=e.company_name,
+                industry=e.company_industry,
+                start_date=e.start_date.isoformat(),
+                end_date=e.end_date.isoformat() if e.end_date else None,
+                is_current=e.is_current,
+                description=e.description,
+            )
+            for e in exps
+        ],
+        educations=[
+            FullEducation(
+                institution=e.institution, degree=e.degree, field_of_study=e.field_of_study
+            )
+            for e in edus
+        ],
+        resumes=[
+            ResumeRef(id=r.id, filename=r.original_filename, is_primary=r.is_primary)
+            for r in resumes
+        ],
+    )
+    await audit.record(
+        db, ctx, "candidate.profile_viewed", target_type="candidate", target_id=candidate_id
+    )
+    await db.commit()
+    return view

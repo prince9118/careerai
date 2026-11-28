@@ -2,24 +2,51 @@
 
 A two-sided AI recruitment platform. Candidates find relevant roles and companies find qualified candidates through one shared, explainable two-way matching engine.
 
-**Status:** Milestone 2 of 11 is complete (authentication, RBAC, multi-tenancy). See the [milestone plan](docs/README.md#milestone-plan).
+**Status:** Milestones 1–10 are complete; Milestone 11 (production deploy and polish) is in progress. See the [milestone plan](docs/README.md#milestone-plan).
 
 | | |
 |---|---|
 | Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, shadcn/ui |
 | Backend | Python 3.13, FastAPI, SQLAlchemy 2 (async), Pydantic 2, Alembic |
 | Data | PostgreSQL 16 + pgvector, Redis |
-| AI (upcoming milestones) | OpenAI API, Celery workers |
+| AI | OpenAI API (structured outputs, embeddings), Celery workers; offline fallbacks when no key is set |
 
 ## What works today
 
-- Register, log in and log out. Email verification and password reset links are delivered by email (Mailpit locally).
-- Sessions: a 15-minute access JWT and a rotating refresh token in HttpOnly cookies. Reusing a refresh token revokes the whole session family. A double-submit CSRF token protects mutations. Argon2id password hashing. Redis rate limiting.
-- Roles: candidate, company recruiter, company admin. Permissions come from one role-to-permission map and are re-read from the database on every request, so revoking a role takes effect immediately.
-- Companies: onboarding, profile, email invitations (single-use, 7-day expiry), role changes with a last-admin guard, and member removal.
+**Platform**
+- Register, log in, log out, email verification and password reset (Mailpit locally, Resend or SMTP in production).
+- Sessions: a 15-minute access JWT and a rotating refresh token in HttpOnly cookies, with reuse detection that revokes the whole session family. Double-submit CSRF, Argon2id, Redis rate limiting.
+- Roles: candidate, company recruiter, company admin, from one role-to-permission map re-read on every request.
 - **Tenant isolation in three layers:** company context comes from the caller's membership (never the URL), repositories filter by tenant, and **PostgreSQL Row-Level Security** blocks the rest. Cross-tenant requests return 404.
-- An append-only audit log of recruiter and admin actions. The app's database role cannot run UPDATE or DELETE on it.
-- Landing page, auth pages, and candidate and company portal shells, with team management and an audit-log UI.
+- Append-only audit log; in-app notifications.
+
+**Candidate portal**
+- Profile, experience, education, skills (taxonomy autocomplete), preferences and dealbreakers, privacy tiers, consents, company blocks, data export and account deletion.
+- Resume upload (PDF/DOCX, content-sniffed). It is parsed by the LLM with consent, otherwise by a local parser, and the candidate reviews suggested changes before import.
+- Hybrid (semantic + keyword) job search, saved jobs, explained recommendations ("For you") and skill-gap analysis.
+- Apply with a note; track applications with a simple progress view, upcoming interviews and withdrawal. Manage which companies can see the full profile.
+- Career assistant: a streaming chat agent that searches jobs, explains matches and drafts applications. Every write needs a confirmation card.
+
+**Company portal**
+- Company profile, team invitations and roles, audit-log UI.
+- Jobs: create, AI-drafted descriptions, requirement extraction, a requirements editor, and a publish/pause/close lifecycle.
+- Talent search with anonymised candidate cards, top matches per job, and contact requests that unlock the full profile when the candidate accepts.
+- Applications pipeline: stage transitions (single and bulk), rejection reasons, interviews with outcomes, private notes, resume access, and candidate notifications.
+- Hiring analytics: overview, per-job funnel and stage conversion.
+- Recruiter assistant: shortlists candidates, summarises applications and moves stages, all behind confirmation.
+
+**Quality**
+- An evaluation harness for resume parsing, JD extraction, ranking (NDCG@10 / MRR / P@5 against baselines) and explanation faithfulness. See the [latest report](eval/reports/latest.md).
+
+## Demo accounts
+
+`uv run python -m app.cli seed-demo --reset` (or `CP_SEED_DEMO=true` at container start) creates a demo company with jobs, candidates and applications. Password for all: `CareerPilot-demo-2026`.
+
+| Role | Email |
+|---|---|
+| Candidate | candidate@demo.careerpilot.dev |
+| Company admin | admin@demo.careerpilot.dev |
+| Recruiter | recruiter@demo.careerpilot.dev |
 
 ## Run it locally
 
@@ -44,10 +71,11 @@ cd apps/web && npm install && npm run dev
 ## Tests
 
 ```bash
-cd backend && uv run pytest           # 105 tests: auth, companies, RLS, authorization matrix
+cd backend && uv run pytest           # 342 tests: auth, RLS, authorization matrix, profiles, jobs, AI, matching, applications, agents
 cd backend && uv run ruff check . && uv run mypy app
 cd apps/web && npm run lint && npm run typecheck && npm run build
-cd apps/web && npm run e2e            # Playwright against the running stack
+cd apps/web && npm run e2e            # Playwright against the running stack (12 end-to-end journeys)
+cd backend && uv run python -m app.eval.run   # writes eval/reports/latest.md
 ```
 
 `tests/test_security_matrix.py` checks every `/company/*` route as an anonymous user, a candidate, a company account with no company, the wrong role, and another tenant. A new company route without an entry in the matrix fails the suite.

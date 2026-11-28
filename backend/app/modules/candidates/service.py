@@ -522,8 +522,22 @@ async def set_primary(db: AsyncSession, ctx: RequestContext, resume_id: uuid.UUI
     await db.commit()
 
 
-async def delete_resume(db: AsyncSession, ctx: RequestContext, resume_id: uuid.UUID) -> None:
+async def delete_resume(
+    db: AsyncSession, ctx: RequestContext, resume_id: uuid.UUID, force: bool = False
+) -> None:
+    from app.core.enums import TERMINAL_STAGES
+    from app.modules.applications.models import Application
+
     resume = await get_resume(db, ctx, resume_id)
+    in_use = await db.scalar(
+        select(Application.id).where(
+            Application.resume_id == resume_id, Application.stage.not_in(list(TERMINAL_STAGES))
+        )
+    )
+    if in_use is not None and not force:
+        raise AppError(
+            409, "resume_in_use", "This resume is attached to an open application. Delete anyway?"
+        )
     was_primary = resume.is_primary
     resume.deleted_at, resume.is_primary = _now(), False
     resume.extracted_text = resume.parsed_data = None
@@ -586,6 +600,9 @@ async def export_data(db: AsyncSession, ctx: RequestContext) -> dict[str, Any]:
 async def delete_account(db: AsyncSession, ctx: RequestContext, password: str) -> None:
     if not verify_password(ctx.user.password_hash, password):
         raise forbidden("Password is incorrect", code="invalid_credentials")
+    from app.modules.applications.service import scrub_candidate_applications
+
+    await scrub_candidate_applications(db, ctx)
     # Cascades remove the profile, experience, skills, preferences, resumes and sessions.
     user = await db.get(User, ctx.user_id)
     assert user is not None

@@ -200,10 +200,21 @@ def _experiences(lines: list[str]) -> list[ParsedExperience]:
             desc = []
             start, end_raw = _parse_point(m.group("start")), m.group("end")
             end = _parse_point(end_raw)
-            rest = (line[: m.start()] + line[m.end() :]).strip(" ,|–—-·•()")
-            if not rest and prev_line:
-                rest = prev_line
-            title, company = _split_title_company(rest)
+            before = line[: m.start()].rstrip()
+            rest = (before + line[m.end() :]).strip(" ,|–—-·•()")
+            if (
+                before.endswith((",", "|", "–", "—", "-"))
+                and prev_line
+                and not _RANGE.search(prev_line)
+                and not prev_line.lstrip().startswith(("-", "•", "*"))
+            ):
+                # "Company" on its own line, then "Title, Mar 2020 - Present": titles may
+                # contain commas ("Software Engineer, Backend"), so keep the title whole.
+                title, company = rest, prev_line.strip(" ,|–—-·•")
+            elif not rest and prev_line:
+                title, company = _split_title_company(prev_line)
+            else:
+                title, company = _split_title_company(rest)
             current = {
                 "title": title[:200] or "Role",
                 "company_name": (company or "Unknown company")[:200],

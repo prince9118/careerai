@@ -19,6 +19,8 @@ from app.core.email import (
 from app.core.errors import install_error_handlers
 from app.core.rate_limit import MemoryRateLimiter, NoopRateLimiter, RateLimiter, RedisRateLimiter
 from app.core.tasks import CeleryTaskQueue, EagerTaskQueue, InlineTaskQueue, TaskQueue
+from app.modules.applications.router import router as applications_router
+from app.modules.assistant.router import router as assistant_router
 from app.modules.audit.router import router as audit_router
 from app.modules.candidates.router import router as candidates_router
 from app.modules.companies.router import router as companies_router
@@ -93,6 +95,8 @@ def create_app(cfg: Settings = settings) -> FastAPI:
         candidates_router,
         jobs_router,
         matching_router,
+        applications_router,
+        assistant_router,
     ):
         app.include_router(r, prefix=cfg.api_prefix)
 

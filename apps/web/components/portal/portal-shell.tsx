@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { Logo } from "@/components/brand";
+import { NotificationsBell } from "@/components/notifications-bell";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { NavLinks, StaticNavLinks, type NavItem } from "./nav-links";
@@ -29,7 +30,8 @@ export function PortalShell({
           <Suspense fallback={<StaticNavLinks items={nav} />}>
             <NavLinks items={nav} />
           </Suspense>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <NotificationsBell portal={portal} />
             <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
               <UserMenu />
             </Suspense>
