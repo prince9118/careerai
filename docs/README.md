@@ -4,7 +4,8 @@
 |---|---|
 | 1. Architecture and design | ✅ Approved 2026-11-28 |
 | 2. Auth and RBAC | ✅ Complete: see [Milestone 2 notes](#milestone-2-implementation-notes) |
-| 3. Candidate portal foundation | Next |
+| 3. Candidate portal foundation | ✅ Complete |
+| 4. Company portal foundation | Next |
 
 | Doc | Contents |
 |---|---|
@@ -66,6 +67,14 @@ Deviations from the design, and why:
 - Added an admin-only `member:view_invitations` permission for `GET /company/invitations`.
 
 Defaults chosen for questions not yet answered: local Docker Compose only (deployment comes in Milestone 11), salaries stored with a currency code and seeded in USD, and Mailpit for email.
+
+## Milestone 3 implementation notes
+
+- Candidate profile, experience, education, skills (normalised against a seeded taxonomy of 170 skills with aliases; unknown skills are kept as *unverified* and never offered in autocomplete), preferences with dealbreakers, privacy (consent-gated discoverability), consents, blocked companies, data export and account deletion.
+- Resumes are stored in Postgres (`resume_files`, separate from metadata) instead of S3, so the app runs on hosts without persistent disks. The file type is sniffed from content. Files are served only through authorised API endpoints, which replace the pre-signed URLs in the original design. Can swap to S3 later behind the same service.
+- `app/core/tasks.py`: background tasks run *inline* (Render free), via *Celery* (compose), or *eager* (tests).
+- RLS: every candidate-owned table has an owner-only policy keyed on `app.candidate_id`.
+- Frontend form ids use `useId()`: Next 16 keeps visited routes mounted, so name-based ids collided across pages.
 
 ## Open questions (need your input)
 

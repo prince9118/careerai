@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     db_app_password: SecretStr | None = None
 
     redis_url: str = "redis://localhost:6379/0"
+    task_backend: Literal["inline", "celery", "eager"] = "inline"
     rate_limit_backend: Literal["redis", "memory", "disabled"] = "redis"
 
     jwt_secret: SecretStr = SecretStr(_DEV_SECRET)

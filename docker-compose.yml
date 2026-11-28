@@ -32,7 +32,7 @@ services:
 
   migrate:
     build: ./backend
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "alembic upgrade head && python -m app.cli seed-skills"]
     environment: &api-env
       CP_ENV: dev
       CP_DATABASE_URL: postgresql+asyncpg://careerpilot_app:app_password@postgres:5432/careerpilot

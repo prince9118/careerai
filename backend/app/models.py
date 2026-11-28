@@ -2,19 +2,37 @@
 
 from app.core.db import Base
 from app.modules.audit.models import AuditLog
-from app.modules.candidates.models import CandidateProfile
+from app.modules.candidates.models import (
+    CandidateCompanyBlock,
+    CandidateEducation,
+    CandidateExperience,
+    CandidatePreferences,
+    CandidateProfile,
+    CandidateSkill,
+    Resume,
+    ResumeFile,
+)
 from app.modules.companies.models import Company, CompanyInvitation, CompanyMember
 from app.modules.identity.models import AuthSession, Consent, User, UserToken
+from app.modules.skills.models import Skill
 
 __all__ = [
     "AuditLog",
     "AuthSession",
     "Base",
+    "CandidateCompanyBlock",
+    "CandidateEducation",
+    "CandidateExperience",
+    "CandidatePreferences",
     "CandidateProfile",
+    "CandidateSkill",
     "Company",
     "CompanyInvitation",
     "CompanyMember",
     "Consent",
+    "Resume",
+    "ResumeFile",
+    "Skill",
     "User",
     "UserToken",
 ]

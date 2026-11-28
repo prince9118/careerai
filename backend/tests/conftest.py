@@ -16,6 +16,7 @@ os.environ.update(
         "CP_MIGRATION_DATABASE_URL": f"postgresql+psycopg://postgres:postgres@{PG_HOST}/{TEST_DB}",
         "CP_RATE_LIMIT_BACKEND": "memory",
         "CP_EMAIL_BACKEND": "memory",
+        "CP_TASK_BACKEND": "eager",
     }
 )
 
@@ -49,7 +50,20 @@ def database() -> Iterator[None]:
     cfg = Config(os.path.join(os.path.dirname(__file__), "..", "alembic.ini"))
     cfg.set_main_option("script_location", os.path.join(os.path.dirname(__file__), "..", "alembic"))
     command.upgrade(cfg, "head")
+    _seed_skills()
     yield
+
+
+def _seed_skills() -> None:
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from app.modules.skills.service import seed_skills
+
+    engine = create_engine(f"postgresql+psycopg://postgres:postgres@{PG_HOST}/{TEST_DB}")
+    with Session(engine) as db:
+        seed_skills(db)
+    engine.dispose()
 
 
 def _truncate() -> None:
@@ -58,11 +72,12 @@ def _truncate() -> None:
             r[0]
             for r in conn.execute(
                 "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
-                "AND tablename <> 'alembic_version'"
+                "AND tablename NOT IN ('alembic_version', 'skills')"
             ).fetchall()
         ]
         if tables:
             conn.execute(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE")
+        conn.execute("DELETE FROM skills WHERE NOT is_verified")
 
 
 @pytest.fixture(scope="session")

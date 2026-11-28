@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircleIcon } from "lucide-react";
+import { useId } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
@@ -13,7 +14,9 @@ export function Field({
   hint,
   ...props
 }: React.ComponentProps<typeof Input> & { label: string; name: string; error?: string; hint?: string }) {
-  const id = `field-${name}`;
+  // useId, not the field name: Next keeps previous routes mounted (hidden), so
+  // name-based ids would collide across pages and break label association.
+  const id = useId();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
     <div className="grid gap-1.5">

@@ -54,8 +54,8 @@ export function CreateCompanyForm() {
       <div className="grid grid-cols-2 gap-3">
         <Field label="Industry" name="industry" placeholder="Software" error={errors.industry} />
         <div className="grid gap-1.5">
-          <Label htmlFor="field-size_range">Company size</Label>
-          <select id="field-size_range" name="size_range" className={nativeSelectClass} defaultValue="">
+          <Label htmlFor="company-size">Company size</Label>
+          <select id="company-size" name="size_range" className={nativeSelectClass} defaultValue="">
             <option value="">Select…</option>
             {COMPANY_SIZES.map((s) => (
               <option key={s} value={s}>

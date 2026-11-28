@@ -45,3 +45,17 @@ export function problemMessage(error: unknown, fallback = "Something went wrong.
   }
   return error.detail || fallback;
 }
+
+export type ProfileOut = Schemas["ProfileOut"];
+export type ProfileUpdate = Schemas["ProfileUpdate"];
+export type ExperienceOut = Schemas["ExperienceOut"];
+export type ExperienceIn = Schemas["ExperienceIn"];
+export type EducationOut = Schemas["EducationOut"];
+export type EducationIn = Schemas["EducationIn"];
+export type CandidateSkillOut = Schemas["CandidateSkillOut"];
+export type SkillIn = Schemas["SkillIn"];
+export type Preferences = Schemas["Preferences"];
+export type PrivacyOut = Schemas["PrivacyOut"];
+export type ConsentOut = Schemas["ConsentOut"];
+export type BlockedCompany = Schemas["BlockedCompany"];
+export type ResumeOut = Schemas["ResumeOut"];

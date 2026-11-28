@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
+from app.core.migration_helpers import app_login_role
 
 revision: str = "0001"
 down_revision: str | None = None
@@ -89,22 +90,13 @@ DROP FUNCTION IF EXISTS app_user_id();
 """
 
 
-def _app_login_role() -> str:
-    from app.core.config import get_settings
-
-    role = get_settings().db_app_login_role
-    if not role.replace("_", "").isalnum():
-        raise ValueError(f"invalid role name: {role!r}")
-    return role
-
-
 def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS citext")
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
     # The API's login role must exist before migrating (created by `python -m app.cli
     # bootstrap-db`, the local init script, or the test harness). Granting to it directly
     # needs no CREATEROLE privilege, which some managed Postgres hosts withhold.
-    login = _app_login_role()
+    login = app_login_role()
     op.execute(
         f"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{login}') "
         f"THEN RAISE EXCEPTION 'database role {login} does not exist; run python -m app.cli "

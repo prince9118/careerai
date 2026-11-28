@@ -17,7 +17,9 @@ from app.core.email import (
 )
 from app.core.errors import install_error_handlers
 from app.core.rate_limit import MemoryRateLimiter, NoopRateLimiter, RateLimiter, RedisRateLimiter
+from app.core.tasks import CeleryTaskQueue, EagerTaskQueue, InlineTaskQueue, TaskQueue
 from app.modules.audit.router import router as audit_router
+from app.modules.candidates.router import router as candidates_router
 from app.modules.companies.router import router as companies_router
 from app.modules.identity.router import router as identity_router
 
@@ -43,6 +45,14 @@ def _build_rate_limiter(cfg: Settings) -> RateLimiter:
     return NoopRateLimiter()
 
 
+def _build_tasks(cfg: Settings) -> TaskQueue:
+    if cfg.task_backend == "celery":
+        return CeleryTaskQueue()
+    if cfg.task_backend == "eager":
+        return EagerTaskQueue()
+    return InlineTaskQueue()
+
+
 def create_app(cfg: Settings = settings) -> FastAPI:
     logging.basicConfig(level=logging.INFO)
     app = FastAPI(
@@ -54,6 +64,7 @@ def create_app(cfg: Settings = settings) -> FastAPI:
     )
     app.state.email = _build_email(cfg)
     app.state.rate_limiter = _build_rate_limiter(cfg)
+    app.state.tasks = _build_tasks(cfg)
     install_error_handlers(app)
 
     @app.middleware("http")
@@ -71,7 +82,7 @@ def create_app(cfg: Settings = settings) -> FastAPI:
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
-    for r in (identity_router, companies_router, audit_router):
+    for r in (identity_router, companies_router, audit_router, candidates_router):
         app.include_router(r, prefix=cfg.api_prefix)
 
     @app.get(f"{cfg.api_prefix}/health", tags=["health"])

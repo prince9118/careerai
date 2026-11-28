@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 
 import { Roadmap } from "@/components/portal/roadmap";
 import { Badge } from "@/components/ui/badge";
-import { getMe } from "@/lib/api/server";
+import { CompletenessCard } from "@/components/candidate/completeness-card";
+import { getMe, serverApi } from "@/lib/api/server";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -10,6 +11,7 @@ export default async function CandidateDashboard() {
   const me = await getMe();
   if (!me) return null; // PortalGate has already redirected
   const firstName = me.full_name.split(" ")[0];
+  const { data: profile } = await (await serverApi()).GET("/api/v1/candidates/me/profile");
 
   return (
     <div className="grid gap-6">
@@ -20,12 +22,14 @@ export default async function CandidateDashboard() {
           Profile {me.candidate?.visibility === "discoverable" ? "discoverable" : "private"}
         </Badge>
       </div>
+      {profile && <CompletenessCard profile={profile} />}
       <Roadmap
         title="Your CareerPilot"
         description="Your account is ready. These features are being rolled out next."
         items={[
           { title: "Secure account", body: "Sign-in, sessions and privacy defaults are active.", done: true },
-          { title: "Profile & resume", body: "Upload a resume and let AI draft your profile for review." },
+          { title: "Profile & resume", body: "Experience, skills, preferences and resumes.", done: true },
+          { title: "AI resume import", body: "Let AI draft your profile from your resume for review." },
           { title: "Job discovery", body: "Semantic search across published roles." },
           { title: "Recommendations", body: "Ranked, explained matches with skill gaps." },
           { title: "Career assistant", body: "Chat about roles, gaps and applications." },

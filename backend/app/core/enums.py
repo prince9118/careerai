@@ -76,3 +76,56 @@ def str_enum(enum_cls: type[StrEnum], name: str) -> SAEnum:
         values_callable=lambda e: [m.value for m in e],
         validate_strings=True,
     )
+
+
+class Seniority(StrEnum):
+    intern = "intern"
+    junior = "junior"
+    mid = "mid"
+    senior = "senior"
+    lead = "lead"
+    principal = "principal"
+    executive = "executive"
+
+
+SENIORITY_LEVEL = {s: i for i, s in enumerate(Seniority)}
+
+
+class Proficiency(StrEnum):
+    beginner = "beginner"
+    intermediate = "intermediate"
+    advanced = "advanced"
+    expert = "expert"
+
+
+class DataSource(StrEnum):
+    manual = "manual"
+    resume = "resume"
+    inferred = "inferred"
+
+
+class ResumeStatus(StrEnum):
+    uploaded = "uploaded"
+    processing = "processing"
+    parsed = "parsed"
+    failed = "failed"
+
+
+class WorkMode(StrEnum):
+    remote = "remote"
+    hybrid = "hybrid"
+    onsite = "onsite"
+
+
+class EmploymentType(StrEnum):
+    full_time = "full_time"
+    part_time = "part_time"
+    contract = "contract"
+    internship = "internship"
+    temporary = "temporary"
+
+
+class SalaryPeriod(StrEnum):
+    year = "year"
+    month = "month"
+    hour = "hour"

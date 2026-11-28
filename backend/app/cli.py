@@ -1,6 +1,7 @@
 """Operational commands.
 
     python -m app.cli bootstrap-db   # ensure the API's non-owner login role exists
+    python -m app.cli seed-skills    # upsert the curated skills taxonomy
 
 Run as the database owner (CP_MIGRATION_DATABASE_URL / CP_DB_OWNER_URL) before migrations.
 """
@@ -64,7 +65,20 @@ def bootstrap_db() -> int:
         return 0
 
 
-COMMANDS = {"bootstrap-db": bootstrap_db}
+def seed_skills() -> int:
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from app.modules.skills.service import seed_skills as seed
+
+    engine = create_engine(get_settings().migration_database_url)
+    with Session(engine) as db:
+        n = seed(db)
+    print(f"seed-skills: {n} curated skills upserted")
+    return 0
+
+
+COMMANDS = {"bootstrap-db": bootstrap_db, "seed-skills": seed_skills}
 
 
 def main(argv: list[str]) -> int:

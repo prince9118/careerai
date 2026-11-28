@@ -69,6 +69,7 @@ TIERS: dict[str, list[tuple[int, int]]] = {
     "api": [(120, 60)],
     "search": [(30, 60)],
     "ai": [(10, 60), (100, 86400)],
+    "upload": [(10, 86400)],
 }
 
 

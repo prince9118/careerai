@@ -1,8 +1,13 @@
 import { PortalShell } from "@/components/portal/portal-shell";
 
-// Further routes (profile, resume, jobs, recommendations, assistant, applications,
-// settings) are added to the nav as their milestones land.
-const NAV = [{ href: "/candidate/dashboard", label: "Dashboard" }];
+// Further routes (jobs, recommendations, assistant, applications) join as their
+// milestones land.
+const NAV = [
+  { href: "/candidate/dashboard", label: "Dashboard" },
+  { href: "/candidate/profile", label: "Profile" },
+  { href: "/candidate/resume", label: "Resume" },
+  { href: "/candidate/settings", label: "Settings" },
+];
 
 export default function CandidateLayout({ children }: LayoutProps<"/candidate">) {
   return (
