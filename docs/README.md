@@ -1,0 +1,76 @@
+# CareerPilot — Design Docs
+
+| Milestone | Status |
+|---|---|
+| 1. Architecture and design | ✅ Approved 2026-11-28 |
+| 2. Auth and RBAC | ✅ Complete: see [Milestone 2 notes](#milestone-2-implementation-notes) |
+| 3. Candidate portal foundation | Next |
+
+| Doc | Contents |
+|---|---|
+| [architecture.md](architecture.md) | System diagram, repo layout, backend modules, AI layer, matching engine, agent runtime, frontend, security summary, deployment, testing |
+| [data-model.md](data-model.md) | ER diagram, every table, application state machine, deletion and retention |
+| [permissions.md](permissions.md) | Actors, permission map, resource rules, candidate privacy tiers, access grants, consent, tenant isolation (3 layers), sensitive actions, audit events, rate limits |
+| [api-contracts.md](api-contracts.md) | REST conventions, every endpoint with role and request/response shape, key schemas, SSE event protocol |
+
+## Key design decisions
+
+| # | Decision | Alternatives considered | Rationale |
+|---|---|---|---|
+| D1 | Modular monolith (one FastAPI codebase + Celery workers) | Microservices | One database and one deploy keep transactions, tenancy and tests simple. Module boundaries leave room to split later |
+| D2 | One Next.js app for both portals | Two apps | Shared auth, components and API client. Route groups plus middleware separate the portals |
+| D3 | Our own JWT + rotating refresh tokens in HttpOnly cookies, roles read from the DB per request | Auth0 / Clerk / Supabase Auth | No vendor lock-in, full control over RBAC, role revocation takes effect instantly. Shows the security work in the code |
+| D4 | Company context taken from membership (`/company/...`), not from the URL | `/companies/{id}/...` | Removes a whole class of cross-tenant ID-substitution (IDOR) bugs |
+| D5 | App-layer tenant filter **plus** PostgreSQL RLS | App layer only | Defence in depth: a missing filter fails closed |
+| D6 | Candidates private by default; anonymised cards when discoverable; full profile only through an access grant (apply / accepted contact request) | Fully public profiles | Meets the requirement that private candidate data is never exposed to unauthorised companies |
+| D7 | Matching scores come from deterministic features; the LLM is used for extraction and optional explanation wording only | LLM-as-ranker | Explainable, cheap, fast, testable, and resistant to prompt injection in resumes. LLM reranking is evaluated as an option in Milestone 10 |
+| D8 | pgvector inside the main Postgres | Pinecone / Qdrant | Filters and vectors in one SQL query, one fewer system. Fine at this scale (≪1M vectors) |
+| D9 | AI outputs are proposals that the user confirms | Auto-apply | Data integrity; users trust what they reviewed |
+| D10 | Agent write tools go through `pending_action` + explicit confirm | Direct execution | Meets the requirement that sensitive actions need confirmation |
+| D11 | One account type per identity (candidate *or* company member) | Dual-role accounts | Keeps privacy and tenancy boundaries simple |
+| D12 | Two company roles in v1: `admin`, `recruiter` | Adding `hiring_manager` and `viewer` | Meets the spec. The permission map makes more roles a small change later |
+
+## Milestone plan
+
+Each milestone ships: architecture notes → backend → tests → API verification → frontend → E2E → docs.
+
+| # | Milestone | Exit criteria |
+|---|---|---|
+| 1 | Architecture and design | These docs approved |
+| 2 | Auth and RBAC | Compose stack runs; register, login, refresh, logout; company creation and invitations; permission map; RLS; security test suite green |
+| 3 | Candidate portal foundation | Onboarding, profile CRUD, skills taxonomy and autocomplete, preferences, privacy, consents, resume upload (no AI yet) |
+| 4 | Company portal foundation | Company profile, members, job CRUD and lifecycle, manual requirements, public job pages, landing page |
+| 5 | Resume and JD intelligence | LLM gateway, resume parsing → review → apply, JD extraction and generation, preference extraction, `ai_runs` |
+| 6 | AI agents | Agent runtime, both agents' tools, SSE chat UI, confirmation cards, memory |
+| 7 | Semantic search | Embedding pipeline, HNSW indexes, hybrid job search, talent search with anonymised cards |
+| 8 | Two-way matching engine | Scoring framework, gates, explanations, recommendations both ways, skill-gap analysis, recommendation logs |
+| 9 | Applications and recruitment workflows | Apply flow, access grants, contact requests, pipeline board, bulk actions, interviews, notes, notifications, funnel analytics, audit log UI |
+| 10 | LLM evaluation and ranking benchmarks | Datasets + gold labels; parsing/extraction F1; NDCG@10 / MRR / P@k for ranking ablations (keyword vs vector vs hybrid vs hybrid + LLM rerank); explanation faithfulness; agent tool-use and confirmation-compliance scenarios; report |
+| 11 | Testing, security, deployment | Full E2E suite, security review, production deploy, seeded demo accounts, docs, demo video script |
+
+**Eval datasets.** Synthetic but realistic data: about 60 resumes and 30 JDs, generated and then corrected by hand, with field-level gold labels. Ranking is evaluated on 30 jobs × 60 candidates with graded relevance labels (0–3). No real people's data is used. The same synthetic set is reused as the seed for the demo accounts.
+
+## Milestone 2 implementation notes
+
+Built:
+- Auth: register, login, rotating refresh with reuse detection (plus a 20 s grace window for parallel tabs), logout of the whole session family, email verification, password reset (signs out every device), and CSRF double-submit.
+- RBAC: `app/core/permissions.py`. Request context: `app/core/context.py`. Company endpoints use one dependency alias per permission.
+- Tenancy: RLS policies in migration `0001`. The `after_begin` hook in `app/core/db.py` copies the tenant context into transaction-local settings.
+- Companies, members and invitations, the audit log (append-only at the database-grant level), and Redis rate limiting.
+- Web: landing page, auth pages, onboarding (create company), invitation acceptance, both portal shells, and company settings (team, invitations, audit log).
+
+Deviations from the design, and why:
+- `middleware.ts` became **`proxy.ts`**, because Next.js 16 renamed it. Besides routing anonymous visitors to login, it also renews an expired access token from the refresh cookie before Server Components render.
+- The refresh cookie path is `/`, not `/api/v1/auth`, so the proxy can see it on page navigations. It is still HttpOnly and SameSite=Lax, and only the refresh and logout endpoints read it.
+- `candidate_profiles` exists in a minimal form (visibility, search status), because RLS and `Me` need the candidate id. Profile fields arrive in Milestone 3.
+- Added an admin-only `member:view_invitations` permission for `GET /company/invitations`.
+
+Defaults chosen for questions not yet answered: local Docker Compose only (deployment comes in Milestone 11), salaries stored with a currency code and seeded in USD, and Mailpit for email.
+
+## Open questions (need your input)
+
+1. **Production hosting.** Proposed: Vercel (web) + Render (API, worker, beat) + Neon or Supabase Postgres + Upstash Redis + Cloudflare R2. Do you have accounts or preferences? Note: the Vercel connector in this environment needs authorising.
+2. **Budget.** OpenAI spend for development, eval runs and the live demo. Default daily token caps are in permissions.md §8. Hosting free tiers sleep; paid tiers cost about $20–40/month.
+3. **Market and locale.** Single currency and country set to start (e.g. US/USD, or India/INR), or multi-currency from day one? This affects salary matching and seeded data.
+4. **Email.** Real transactional email in production (Resend / Postmark), or console/Mailpit only plus auto-verified demo accounts?
+5. **Demo video.** I can't record a video. I can provide a scripted Playwright walkthrough that records screen video plus a narration script; you would record or voice the final video.
