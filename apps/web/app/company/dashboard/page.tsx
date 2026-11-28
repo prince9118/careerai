@@ -80,8 +80,8 @@ export default async function CompanyDashboard() {
           },
           { title: "Job posting", body: "Draft, confirm requirements, publish and close jobs.", done: true },
           { title: "AI job descriptions", body: "Generate descriptions and extract requirements with AI." },
-          { title: "Talent discovery", body: "Semantic search over consenting candidates." },
-          { title: "Ranked recommendations", body: "Explained candidate matches for each job." },
+          { title: "Talent discovery", body: "Semantic search over consenting candidates.", done: true },
+          { title: "Ranked recommendations", body: "Explained candidate matches for each job.", done: true },
           { title: "Hiring pipeline", body: "Shortlist, interview and hire with full history." },
           { title: "Funnel analytics", body: "Conversion and time-in-stage per job." },
         ]}

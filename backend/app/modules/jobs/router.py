@@ -115,8 +115,12 @@ async def get_job(job_id: uuid.UUID, ctx: ViewerCtx, db: DB) -> CompanyJobOut:
 
 
 @router.patch("/company/jobs/{job_id}", response_model=CompanyJobOut)
-async def update_job(job_id: uuid.UUID, data: JobUpdate, ctx: EditorCtx, db: DB) -> CompanyJobOut:
-    return await service.company_job_out(db, await service.update_job(db, ctx, job_id, data))
+async def update_job(
+    job_id: uuid.UUID, data: JobUpdate, request: Request, ctx: EditorCtx, db: DB
+) -> CompanyJobOut:
+    job = await service.update_job(db, ctx, job_id, data)
+    await request.app.state.tasks.enqueue("embed_job", job_id=job.id, company_id=job.company_id)
+    return await service.company_job_out(db, job)
 
 
 @router.put("/company/jobs/{job_id}/requirements", response_model=CompanyJobOut)
@@ -124,7 +128,7 @@ async def set_requirements(
     job_id: uuid.UUID, data: RequirementsIn, request: Request, ctx: EditorCtx, db: DB
 ) -> CompanyJobOut:
     job = await service.set_requirements(db, ctx, job_id, data.skills)
-    await request.app.state.tasks.enqueue("embed_job", job_id=job.id)
+    await request.app.state.tasks.enqueue("embed_job", job_id=job.id, company_id=job.company_id)
     return await service.company_job_out(db, job)
 
 
@@ -137,7 +141,7 @@ async def _transition(
 ) -> CompanyJobOut:
     job = await service.transition(db, ctx, job_id, action)
     if action == "publish":
-        await request.app.state.tasks.enqueue("embed_job", job_id=job.id)
+        await request.app.state.tasks.enqueue("embed_job", job_id=job.id, company_id=job.company_id)
     return await service.company_job_out(db, job)
 
 
@@ -177,6 +181,21 @@ async def search_jobs(
     limit: int = Query(default=20, ge=1, le=50),
     cursor: str | None = None,
 ) -> Page[JobCard]:
+    if q and q.strip() and not cursor:
+        hits = await service.hybrid_search(
+            db,
+            q.strip(),
+            candidate_id=ctx.candidate_id if ctx else None,
+            filters={
+                "work_mode": work_mode,
+                "country": country,
+                "employment_type": employment_type,
+                "seniority": seniority,
+                "company_slug": company,
+            },
+            limit=limit,
+        )
+        return Page[JobCard](items=hits, next_cursor=None)
     items, nxt = await service.search_public(
         db,
         candidate_id=ctx.candidate_id if ctx else None,

@@ -16,6 +16,12 @@ from app.modules.candidates.models import (
 from app.modules.companies.models import Company, CompanyInvitation, CompanyMember
 from app.modules.identity.models import AuthSession, Consent, User, UserToken
 from app.modules.jobs.models import Job, JobSkill, SavedJob
+from app.modules.matching.models import (
+    CandidateEmbedding,
+    JobEmbedding,
+    JobInteraction,
+    RecommendationLog,
+)
 from app.modules.skills.models import Skill
 
 __all__ = [
@@ -25,6 +31,7 @@ __all__ = [
     "Base",
     "CandidateCompanyBlock",
     "CandidateEducation",
+    "CandidateEmbedding",
     "CandidateExperience",
     "CandidatePreferences",
     "CandidateProfile",
@@ -34,7 +41,10 @@ __all__ = [
     "CompanyMember",
     "Consent",
     "Job",
+    "JobEmbedding",
+    "JobInteraction",
     "JobSkill",
+    "RecommendationLog",
     "Resume",
     "ResumeFile",
     "SavedJob",

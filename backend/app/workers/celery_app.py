@@ -34,4 +34,5 @@ def run(self, name: str, **kwargs: object) -> None:  # type: ignore[no-untyped-d
         raise self.retry(exc=e) from e
 
 
-import app.ai.tasks  # noqa: E402,F401 - registers handlers
+import app.ai.tasks  # noqa: E402 - registers handlers
+import app.modules.matching.embedding  # noqa: E402,F401 - registers handlers

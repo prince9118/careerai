@@ -434,3 +434,94 @@ async def saved_jobs(db: AsyncSession, candidate_id: uuid.UUID) -> list[JobCard]
         ).all()
     )
     return await _cards(db, rows, candidate_id)
+
+
+async def cards_for(
+    db: AsyncSession, job_ids: list[uuid.UUID], candidate_id: uuid.UUID | None
+) -> list[JobCard]:
+    """Published job cards in the given order."""
+    if not job_ids:
+        return []
+    rows = (
+        await db.execute(
+            select(Job, Company)
+            .join(Company, Company.id == Job.company_id)
+            .where(Job.id.in_(job_ids), Job.status == JobStatus.published)
+        )
+    ).all()
+    by_id = {j.id: (j, c) for j, c in rows}
+    ordered = [by_id[i] for i in job_ids if i in by_id]
+    return await _cards(db, ordered, candidate_id)
+
+
+async def hybrid_search(
+    db: AsyncSession, q: str, *, candidate_id: uuid.UUID | None, filters: dict[str, Any], limit: int
+) -> list[JobCard]:
+    """Semantic (embedding) + keyword search over published jobs, blended into one ranking."""
+    from app.modules.matching.embedding import embed
+    from app.modules.matching.engine import DEFAULT_SEMANTIC_RANGE, SEMANTIC_RANGE
+    from app.modules.matching.models import JobEmbedding
+
+    def filtered(stmt: Any) -> Any:
+        stmt = stmt.where(Job.status == JobStatus.published)
+        for col, value in (
+            (Job.work_mode, filters.get("work_mode")),
+            (Job.employment_type, filters.get("employment_type")),
+            (Job.seniority, filters.get("seniority")),
+        ):
+            if value:
+                stmt = stmt.where(col == value)
+        if filters.get("country"):
+            stmt = stmt.where(func.upper(Job.location_country) == filters["country"].upper())
+        if filters.get("company_slug"):
+            stmt = stmt.where(
+                Job.company_id.in_(
+                    select(Company.id).where(Company.slug == filters["company_slug"])
+                )
+            )
+        return stmt
+
+    (vec,), model = await embed(db, [q])
+    lo, hi = SEMANTIC_RANGE.get(model, DEFAULT_SEMANTIC_RANGE)
+    semantic: dict[uuid.UUID, float] = {}
+    for jid, dist in (
+        await db.execute(
+            filtered(
+                select(JobEmbedding.job_id, JobEmbedding.embedding.cosine_distance(vec))
+                .join(Job, Job.id == JobEmbedding.job_id)
+                .where(JobEmbedding.kind == "profile", JobEmbedding.model == model)
+            )
+            .order_by(JobEmbedding.embedding.cosine_distance(vec))
+            .limit(50)
+        )
+    ).all():
+        semantic[jid] = max(0.0, min(1.0, (1 - float(dist) - lo) / (hi - lo)))
+    like = f"%{q.strip()}%"
+    keyword: dict[uuid.UUID, float] = {}
+    for jid, title_hit in (
+        await db.execute(
+            filtered(
+                select(Job.id, Job.title.ilike(like))
+                .join(Company, Company.id == Job.company_id)
+                .where(
+                    or_(
+                        Job.title.ilike(like),
+                        Job.description_md.ilike(like),
+                        Company.name.ilike(like),
+                    )
+                )
+            ).limit(50)
+        )
+    ).all():
+        keyword[jid] = 1.0 if title_hit else 0.6
+    blended = {
+        jid: 0.6 * semantic.get(jid, 0.0) + 0.4 * keyword.get(jid, 0.0)
+        for jid in {*semantic, *keyword}
+    }
+    # Pure semantic hits must clear a bar so unrelated jobs don't pad the results.
+    ranked = [
+        jid
+        for jid, s in sorted(blended.items(), key=lambda kv: -kv[1])
+        if jid in keyword or s >= 0.25
+    ]
+    return await cards_for(db, ranked[:limit], candidate_id)

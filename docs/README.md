@@ -8,6 +8,8 @@
 | 4. Company portal foundation | ✅ Complete |
 | 5. Resume and JD intelligence | ✅ Complete |
 | 6. AI agents | Next |
+| 7. Semantic search | ✅ Complete (built before 6: the agents use it) |
+| 8. Two-way matching engine | ✅ Complete |
 
 | Doc | Contents |
 |---|---|
@@ -99,6 +101,24 @@ Defaults chosen for questions not yet answered: local Docker Compose only (deplo
 - **Background tasks** receive the enqueuing request's tenant context and run under the same RLS as the API. No worker role bypasses RLS.
 - **Job tools:** "Draft with AI" generates a description, and "Suggest from description" stores a requirements *proposal*. Confirmed requirements change only when the recruiter confirms.
 - **Deviation:** JD generation returns JSON rather than SSE. Drafts are short, and the agent chat in Milestone 6 is where streaming matters.
+
+## Milestones 7–8 implementation notes
+
+- **Embeddings** (`app/modules/matching/embedding.py`):
+  - Each candidate and job gets two 1536-dimensional vectors, `profile` and `titles`, in pgvector with HNSW (cosine) indexes.
+  - Candidate text excludes name, contact details, links and employer names. It reaches OpenAI only with `ai_processing` consent; otherwise the candidate is embedded locally.
+  - A model mismatch makes the semantic component neutral (0.5) rather than comparing incompatible vectors.
+  - A content hash skips re-embedding when nothing changed.
+- **Matching engine** (`app/modules/matching/engine.py`):
+  - Pure functions, versioned as `rank-v1`, with six components and per-direction weights, as in architecture §3.4.
+  - Gates: published, company not blocked, dismissed (candidate direction only), and every candidate dealbreaker in both directions.
+  - Related-skill credit comes from the taxonomy's parent links. Explanations are derived only from component data.
+- **Retrieval:** vector nearest neighbours, plus skill overlap, plus recency, then exact scoring of the pool.
+- **Logging:** served rankings go to `recommendation_logs`, which is insert-only for the app role.
+- **Company visibility in Postgres:** `cp_company_can_view()` (`SECURITY DEFINER`) lets companies read only discoverable, still-looking candidates who haven't blocked them. Resumes and block lists are never company-readable.
+- **Anonymised cards:** built from structured fields only (no free-text headline). Tests assert that name, employer, phone and city never appear in company responses.
+- **Other features:** hybrid job search (60% semantic, 40% keyword), skill-gap analysis using counterfactual re-scoring ("adding X lifts these jobs from A to B"), and dismissals.
+- **Fix:** server-side API calls now forward the visitor's CSRF token, which read-style POSTs such as talent search need.
 
 ## Open questions (need your input)
 

@@ -31,8 +31,8 @@ export default async function CandidateDashboard() {
           { title: "Profile & resume", body: "Experience, skills, preferences and resumes.", done: true },
           { title: "AI resume import", body: "Let AI draft your profile from your resume for review." },
           { title: "Job browsing", body: "Search, filter and save published roles.", done: true },
-          { title: "Semantic search", body: "Search by meaning, not just keywords." },
-          { title: "Recommendations", body: "Ranked, explained matches with skill gaps." },
+          { title: "Semantic search", body: "Search by meaning, not just keywords.", done: true },
+          { title: "Recommendations", body: "Ranked, explained matches with skill gaps.", done: true },
           { title: "Career assistant", body: "Chat about roles, gaps and applications." },
           { title: "Applications", body: "Apply and track every application's status." },
         ]}

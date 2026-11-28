@@ -11,12 +11,15 @@ const API_URL = process.env.API_URL ?? "http://localhost:8000";
 
 /** API client for Server Components; forwards the visitor's cookies. Reads the request. */
 export async function serverApi() {
-  const cookieHeader = (await cookies()).toString();
-  return createClient<paths>({
-    baseUrl: API_URL,
-    headers: cookieHeader ? { cookie: cookieHeader } : {},
-    cache: "no-store",
-  });
+  const jar = await cookies();
+  const cookieHeader = jar.toString();
+  const headers: Record<string, string> = {};
+  if (cookieHeader) headers.cookie = cookieHeader;
+  // Server Components act inside the visitor's own request, so echoing their CSRF cookie is
+  // legitimate (needed for read-style POSTs such as talent search).
+  const csrf = jar.get("cp_csrf")?.value;
+  if (csrf) headers["X-CSRF-Token"] = csrf;
+  return createClient<paths>({ baseUrl: API_URL, headers, cache: "no-store" });
 }
 
 /** Client for public endpoints that need no session. */

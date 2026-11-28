@@ -10,6 +10,7 @@ import { getMe, serverApi } from "@/lib/api/server";
 
 import { JobActions } from "./job-actions";
 import { RequirementsEditor } from "./requirements-editor";
+import { TopMatches } from "./top-matches";
 
 export const metadata: Metadata = { title: "Job" };
 
@@ -51,6 +52,8 @@ export default async function CompanyJobPage({ params }: PageProps<"/company/job
           <RequirementsEditor job={job} />
         </CardContent>
       </Card>
+
+      <TopMatches jobId={job.id} />
 
       <Card>
         <CardHeader>

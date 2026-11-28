@@ -35,6 +35,15 @@ from app.modules.candidates.schemas import (
 from app.modules.skills import service as skills
 
 router = APIRouter(tags=["candidates"])
+
+
+async def reembed(request: Request, ctx: CandidateContext) -> None:
+    """Queue a re-embedding; the task skips work when the text hash is unchanged."""
+    await request.app.state.tasks.enqueue(
+        "embed_candidate", candidate_id=ctx.candidate_id, user_id=ctx.user_id
+    )
+
+
 ME = "/candidates/me"
 
 
@@ -57,8 +66,12 @@ async def get_profile(ctx: CandidateContext, db: DB) -> ProfileOut:
 
 
 @router.patch(f"{ME}/profile", response_model=ProfileOut)
-async def patch_profile(data: ProfileUpdate, ctx: CandidateContext, db: DB) -> ProfileOut:
-    return await service.update_profile(db, ctx, data)
+async def patch_profile(
+    data: ProfileUpdate, request: Request, ctx: CandidateContext, db: DB
+) -> ProfileOut:
+    out = await service.update_profile(db, ctx, data)
+    await reembed(request, ctx)
+    return out
 
 
 @router.get(f"{ME}/experiences", response_model=list[ExperienceOut])
@@ -67,8 +80,12 @@ async def list_experiences(ctx: CandidateContext, db: DB) -> list[ExperienceOut]
 
 
 @router.post(f"{ME}/experiences", response_model=ExperienceOut, status_code=status.HTTP_201_CREATED)
-async def create_experience(data: ExperienceIn, ctx: CandidateContext, db: DB) -> ExperienceOut:
-    return ExperienceOut.model_validate(await service.create_experience(db, ctx, data))
+async def create_experience(
+    data: ExperienceIn, request: Request, ctx: CandidateContext, db: DB
+) -> ExperienceOut:
+    out = ExperienceOut.model_validate(await service.create_experience(db, ctx, data))
+    await reembed(request, ctx)
+    return out
 
 
 @router.put(f"{ME}/experiences/{{experience_id}}", response_model=ExperienceOut)
@@ -114,8 +131,12 @@ async def get_skills(ctx: CandidateContext, db: DB) -> list[CandidateSkillOut]:
 
 
 @router.put(f"{ME}/skills", response_model=list[CandidateSkillOut])
-async def put_skills(data: list[SkillIn], ctx: CandidateContext, db: DB) -> list[CandidateSkillOut]:
-    return await service.replace_skills(db, ctx, data)
+async def put_skills(
+    data: list[SkillIn], request: Request, ctx: CandidateContext, db: DB
+) -> list[CandidateSkillOut]:
+    out = await service.replace_skills(db, ctx, data)
+    await reembed(request, ctx)
+    return out
 
 
 @router.get(f"{ME}/preferences", response_model=Preferences)
@@ -124,8 +145,12 @@ async def get_preferences(ctx: CandidateContext, db: DB) -> Preferences:
 
 
 @router.put(f"{ME}/preferences", response_model=Preferences)
-async def put_preferences(data: Preferences, ctx: CandidateContext, db: DB) -> Preferences:
-    return await service.put_preferences(db, ctx, data)
+async def put_preferences(
+    data: Preferences, request: Request, ctx: CandidateContext, db: DB
+) -> Preferences:
+    out = await service.put_preferences(db, ctx, data)
+    await reembed(request, ctx)
+    return out
 
 
 # ------------------------------------------------------------------ privacy
@@ -219,11 +244,12 @@ async def reparse_resume(
 
 @router.post(f"{ME}/resumes/{{resume_id}}/apply", response_model=ApplyResumeOut)
 async def apply_resume(
-    resume_id: uuid.UUID, data: ApplyResumeIn, ctx: CandidateContext, db: DB
+    resume_id: uuid.UUID, data: ApplyResumeIn, request: Request, ctx: CandidateContext, db: DB
 ) -> ApplyResumeOut:
     out = await service.apply_parsed_resume(
         db, ctx, resume_id, list(data.sections), data.overwrite_profile
     )
+    await reembed(request, ctx)
     return ApplyResumeOut(**out)
 
 

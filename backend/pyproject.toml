@@ -22,6 +22,7 @@ dependencies = [
     "python-docx>=1.2.0",
     "celery[redis]>=5.7.0",
     "packaging>=26.3",
+    "pgvector>=0.5.1",
 ]
 
 [dependency-groups]
@@ -57,6 +58,7 @@ ignore = ["S101", "B008", "RUF012"]
 # Resume/JD heuristics deliberately match en/em dashes and non-breaking spaces.
 "app/ai/offline.py" = ["RUF001", "E501"]
 "app/ai/extract_text.py" = ["RUF001"]
+"app/modules/matching/engine.py" = ["RUF001"]  # en dashes in user-facing ranges
 
 [tool.mypy]
 python_version = "3.12"

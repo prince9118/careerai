@@ -6,6 +6,7 @@ import { ArrowLeftIcon, Building2Icon } from "lucide-react";
 import { postedAgo } from "@/components/jobs/job-card";
 import { JobMeta } from "@/components/jobs/job-meta";
 import { Markdown } from "@/components/markdown";
+import { MatchBadge, MatchExplanation } from "@/components/matching/match-explanation";
 import { SaveJobButton } from "@/components/jobs/save-job-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,11 +16,11 @@ export const metadata: Metadata = { title: "Job" };
 
 export default async function CandidateJobPage({ params }: PageProps<"/candidate/jobs/[id]">) {
   const { id } = await params;
-  const { data: job } = await (
-    await serverApi()
-  ).GET("/api/v1/jobs/{job_id}", {
-    params: { path: { job_id: id } },
-  });
+  const api = await serverApi();
+  const [{ data: job }, { data: match }] = await Promise.all([
+    api.GET("/api/v1/jobs/{job_id}", { params: { path: { job_id: id } } }),
+    api.GET("/api/v1/jobs/{job_id}/match", { params: { path: { job_id: id } } }),
+  ]);
   if (!job) notFound();
   const required = job.requirements.filter((r) => r.importance === "required");
   const preferred = job.requirements.filter((r) => r.importance === "preferred");
@@ -63,6 +64,25 @@ export default async function CandidateJobPage({ params }: PageProps<"/candidate
           </CardContent>
         </Card>
         <div className="grid content-start gap-6">
+          {match && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between gap-2">
+                  Your match <MatchBadge score={match.score} band={match.band} />
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {match.gated ? (
+                  <p className="text-sm text-muted-foreground">
+                    This job conflicts with one of your dealbreakers (
+                    {match.gated.replace("dealbreaker:", "")}).
+                  </p>
+                ) : (
+                  <MatchExplanation match={match} />
+                )}
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardHeader>
               <CardTitle>Requirements</CardTitle>

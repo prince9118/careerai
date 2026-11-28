@@ -92,3 +92,11 @@ export type ParsedResume = {
   seniority?: string | null;
   _provider?: string;
 };
+
+export type MatchOut = Schemas["MatchOut"];
+export type Recommendation = Schemas["Recommendation"];
+export type TalentCard = Schemas["TalentCard"];
+export type CandidateMatch = Schemas["CandidateMatch"];
+export type CandidateView = Schemas["CandidateView"];
+export type SkillGapReport = Schemas["SkillGapReport"];
+export type TalentSearchIn = Schemas["TalentSearchIn"];

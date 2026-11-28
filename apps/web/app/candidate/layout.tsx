@@ -4,6 +4,7 @@ import { PortalShell } from "@/components/portal/portal-shell";
 // milestones land.
 const NAV = [
   { href: "/candidate/dashboard", label: "Dashboard" },
+  { href: "/candidate/recommendations", label: "For you" },
   { href: "/candidate/jobs", label: "Jobs" },
   { href: "/candidate/profile", label: "Profile" },
   { href: "/candidate/resume", label: "Resume" },

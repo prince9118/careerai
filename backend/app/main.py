@@ -24,6 +24,8 @@ from app.modules.candidates.router import router as candidates_router
 from app.modules.companies.router import router as companies_router
 from app.modules.identity.router import router as identity_router
 from app.modules.jobs.router import router as jobs_router
+from app.modules.matching import embedding as _embedding_tasks  # noqa: F401
+from app.modules.matching.router import router as matching_router
 
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
@@ -84,7 +86,14 @@ def create_app(cfg: Settings = settings) -> FastAPI:
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
-    for r in (identity_router, companies_router, audit_router, candidates_router, jobs_router):
+    for r in (
+        identity_router,
+        companies_router,
+        audit_router,
+        candidates_router,
+        jobs_router,
+        matching_router,
+    ):
         app.include_router(r, prefix=cfg.api_prefix)
 
     @app.get(f"{cfg.api_prefix}/health", tags=["health"])

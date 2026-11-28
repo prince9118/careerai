@@ -37,6 +37,9 @@ COMPANY_ROUTES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
     ("DELETE", "/company/jobs/{job_id}"): (ADMIN, None),
     ("POST", "/company/jobs/generate-description"): (RECRUITER, {"title": "Matrix role"}),
     ("POST", "/company/jobs/{job_id}/extract-requirements"): (RECRUITER, None),
+    ("GET", "/company/jobs/{job_id}/recommended-candidates"): (RECRUITER, None),
+    ("POST", "/company/talent/search"): (RECRUITER, {}),
+    ("GET", "/company/candidates/{candidate_id}"): (RECRUITER, None),
 }
 
 
@@ -58,6 +61,10 @@ async def _fill(path: str, actors: Actors, tenant: str) -> str:
     me = actors.recruiter_a_me if tenant == "a" else actors.recruiter_b_me
     if "{user_id}" in path:
         path = path.replace("{user_id}", me["id"])
+    if "{candidate_id}" in path:
+        import uuid as _uuid
+
+        path = path.replace("{candidate_id}", str(_uuid.uuid4()))
     if "{job_id}" in path:
         job = await make_job(admin, publish=path.endswith("/close"))
         path = path.replace("{job_id}", job["id"])
@@ -132,6 +139,9 @@ async def test_allowed_role_succeeds(route: tuple[str, str], actors: Actors) -> 
     role, body = COMPANY_ROUTES[route]
     c = actors.admin_a if role == ADMIN else actors.recruiter_a
     r = await _call(c, method, await _fill(path, actors, "a"), body)
+    if "{candidate_id}" in path:
+        assert r.status_code == 404, r.text  # authorised, but no such visible candidate
+        return
     assert r.status_code < 300, r.text
 
 

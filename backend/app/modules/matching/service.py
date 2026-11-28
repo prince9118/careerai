@@ -1,0 +1,496 @@
+"""Retrieval + ranking for both directions, talent search, skill-gap analysis."""
+
+import uuid
+from collections import defaultdict
+from datetime import date
+
+from sqlalchemy import any_, func, insert, literal, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ai.embeddings import LOCAL_MODEL
+from app.core.context import RequestContext
+from app.core.enums import JobStatus
+from app.core.errors import not_found
+from app.modules.candidates.models import (
+    CandidateEducation,
+    CandidateExperience,
+    CandidatePreferences,
+    CandidateProfile,
+    CandidateSkill,
+)
+from app.modules.jobs import service as jobs_service
+from app.modules.jobs.models import Job, JobSkill
+from app.modules.matching import engine
+from app.modules.matching.embedding import embed
+from app.modules.matching.engine import CandidateFeatures, JobFeatures, Match
+from app.modules.matching.features import load_candidates, load_jobs
+from app.modules.matching.models import (
+    CandidateEmbedding,
+    JobEmbedding,
+    JobInteraction,
+    RecommendationLog,
+)
+from app.modules.matching.schemas import (
+    CandidateEducationView,
+    CandidateMatch,
+    CandidateSkillView,
+    CandidateView,
+    MatchOut,
+    MatchSummary,
+    RecentRole,
+    Recommendation,
+    SkillGap,
+    SkillGapReport,
+    TalentCard,
+    TalentSearchIn,
+    UnlockedJob,
+)
+from app.modules.skills import service as skills_service
+from app.modules.skills.models import Skill
+
+RETRIEVE_K = 200
+
+
+def match_out(m: Match) -> MatchOut:
+    return MatchOut(
+        score=m.score,
+        band=m.band,
+        direction=m.direction,
+        ranking_version=m.ranking_version,
+        gated=m.gated,
+        components=m.components,
+        highlights=m.highlights,
+        gaps=m.gaps,
+    )
+
+
+async def _log(
+    db: AsyncSession,
+    direction: str,
+    subject: uuid.UUID,
+    ranked: list[tuple[uuid.UUID, Match]],
+    company_id: uuid.UUID | None = None,
+) -> None:
+    if not ranked:
+        return
+    # One multi-row VALUES statement: an executemany would add RETURNING, which needs SELECT
+    # (the app role is insert-only on this table).
+    rows = [
+        {
+            "direction": direction,
+            "subject_id": subject,
+            "item_id": item,
+            "company_id": company_id,
+            "rank": i + 1,
+            "score": m.score,
+            "ranking_version": m.ranking_version,
+            "components": {k: v.get("score") for k, v in m.components.items()},
+        }
+        for i, (item, m) in enumerate(ranked)
+    ]
+    await db.execute(insert(RecommendationLog.__table__).values(rows))  # type: ignore[arg-type]
+
+
+# ------------------------------------------------------------------ candidate -> jobs
+
+
+async def _candidate_job_pool(db: AsyncSession, c: CandidateFeatures) -> list[uuid.UUID]:
+    ids: list[uuid.UUID] = []
+    if c.profile_vec is not None:
+        ids += (
+            await db.scalars(
+                select(JobEmbedding.job_id)
+                .join(Job, Job.id == JobEmbedding.job_id)
+                .where(
+                    JobEmbedding.kind == "profile",
+                    JobEmbedding.model == c.embedding_model,
+                    Job.status == JobStatus.published,
+                )
+                .order_by(JobEmbedding.embedding.cosine_distance(c.profile_vec))
+                .limit(RETRIEVE_K)
+            )
+        ).all()
+    if c.skills:
+        ids += (
+            await db.scalars(
+                select(JobSkill.job_id)
+                .join(Job, Job.id == JobSkill.job_id)
+                .where(JobSkill.skill_id.in_(list(c.skills)), Job.status == JobStatus.published)
+                .group_by(JobSkill.job_id)
+                .order_by(func.count().desc())
+                .limit(RETRIEVE_K)
+            )
+        ).all()
+    ids += (
+        await db.scalars(
+            select(Job.id)
+            .where(Job.status == JobStatus.published)
+            .order_by(Job.published_at.desc())
+            .limit(100)
+        )
+    ).all()
+    return list(dict.fromkeys(ids))
+
+
+async def own_features(db: AsyncSession, ctx: RequestContext) -> CandidateFeatures:
+    assert ctx.candidate_id is not None
+    feats = await load_candidates(db, [ctx.candidate_id], own=True)
+    return feats[ctx.candidate_id]
+
+
+async def recommend_jobs(
+    db: AsyncSession, ctx: RequestContext, limit: int = 20
+) -> list[Recommendation]:
+    assert ctx.candidate_id is not None
+    c = await own_features(db, ctx)
+    jobs = await load_jobs(db, await _candidate_job_pool(db, c))
+    scored = [(jid, engine.score(c, j, "candidate_to_job")) for jid, j in jobs.items()]
+    ranked = sorted((x for x in scored if x[1].gated is None), key=lambda x: -x[1].score)[:limit]
+    cards = {
+        card.id: card
+        for card in await jobs_service.cards_for(db, [jid for jid, _ in ranked], ctx.candidate_id)
+    }
+    await _log(db, "candidate_to_job", ctx.candidate_id, ranked)
+    await db.commit()
+    return [Recommendation(job=cards[jid], match=match_out(m)) for jid, m in ranked if jid in cards]
+
+
+async def match_for_job(db: AsyncSession, ctx: RequestContext, job_id: uuid.UUID) -> MatchOut:
+    c = await own_features(db, ctx)
+    jobs = await load_jobs(db, [job_id])
+    if job_id not in jobs or not jobs[job_id].published:
+        raise not_found("Job")
+    return match_out(engine.score(c, jobs[job_id], "candidate_to_job"))
+
+
+async def dismiss(db: AsyncSession, ctx: RequestContext, job_id: uuid.UUID) -> None:
+    assert ctx.candidate_id is not None
+    if await db.get(JobInteraction, (ctx.candidate_id, job_id, "dismiss")) is None:
+        db.add(JobInteraction(candidate_id=ctx.candidate_id, job_id=job_id, kind="dismiss"))
+        await db.commit()
+
+
+async def undismiss(db: AsyncSession, ctx: RequestContext, job_id: uuid.UUID) -> None:
+    row = await db.get(JobInteraction, (ctx.candidate_id, job_id, "dismiss"))
+    if row is not None:
+        await db.delete(row)
+        await db.commit()
+
+
+async def skill_gap(
+    db: AsyncSession, ctx: RequestContext, job_id: uuid.UUID | None, target_title: str | None
+) -> SkillGapReport:
+    c = await own_features(db, ctx)
+    if job_id:
+        pool, scope = [job_id], "job"
+    elif target_title:
+        like = f"%{target_title.strip()}%"
+        pool = list(
+            (
+                await db.scalars(
+                    select(Job.id)
+                    .where(Job.status == JobStatus.published, Job.title.ilike(like))
+                    .limit(50)
+                )
+            ).all()
+        )
+        scope = f"title:{target_title.strip()}"
+    else:
+        pool, scope = await _candidate_job_pool(db, c), "recommendations"
+    jobs = await load_jobs(db, pool)
+    base = {jid: engine.score(c, j, "candidate_to_job") for jid, j in jobs.items()}
+    considered = sorted(
+        (jid for jid, m in base.items() if m.gated is None or job_id),
+        key=lambda jid: -base[jid].score,
+    )[:20]
+
+    freq: dict[int, float] = defaultdict(float)
+    importance: dict[int, str] = {}
+    refs: dict[int, engine.SkillRef] = {}
+    for jid in considered:
+        for r in jobs[jid].requirements:
+            if r.skill.id in c.skills:
+                continue
+            freq[r.skill.id] += 1.0 if r.importance == "required" else 0.5
+            if importance.get(r.skill.id) != "required":
+                importance[r.skill.id] = r.importance
+            refs[r.skill.id] = r.skill
+
+    gaps: list[SkillGap] = []
+    for sid in sorted(freq, key=lambda s: -freq[s])[:8]:
+        boosted = engine.with_extra_skill(c, refs[sid])
+        unlocked: list[UnlockedJob] = []
+        for jid in considered:
+            before = base[jid].score
+            after = engine.score(boosted, jobs[jid], "candidate_to_job").score
+            if after - before >= 0.02:
+                unlocked.append(
+                    UnlockedJob(
+                        job_id=jid, title=jobs[jid].title, score_before=before, score_after=after
+                    )
+                )
+        unlocked.sort(key=lambda u: -(u.score_after - u.score_before))
+        gaps.append(
+            SkillGap(
+                skill=refs[sid].name,
+                importance=importance[sid],
+                frequency=freq[sid],
+                jobs_unlocked=unlocked[:5],
+            )
+        )
+    return SkillGapReport(scope=scope, jobs_considered=len(considered), gaps=gaps)
+
+
+# ------------------------------------------------------------------ company -> candidates
+
+
+async def _talent_cards(db: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, TalentCard]:
+    """Anonymised cards. RLS returns only candidates this company may see."""
+    if not ids:
+        return {}
+    profiles = {
+        p.id: p
+        for p in (
+            await db.scalars(select(CandidateProfile).where(CandidateProfile.id.in_(ids)))
+        ).all()
+    }
+    prefs = {
+        p.candidate_id: p
+        for p in (
+            await db.scalars(
+                select(CandidatePreferences).where(CandidatePreferences.candidate_id.in_(profiles))
+            )
+        ).all()
+    }
+    roles: dict[uuid.UUID, list[RecentRole]] = defaultdict(list)
+    today = date.today()
+    for e in (
+        await db.scalars(
+            select(CandidateExperience)
+            .where(CandidateExperience.candidate_id.in_(profiles))
+            .order_by(CandidateExperience.is_current.desc(), CandidateExperience.start_date.desc())
+        )
+    ).all():
+        if len(roles[e.candidate_id]) < 3:
+            years = round(((e.end_date or today) - e.start_date).days / 365.25, 1)
+            roles[e.candidate_id].append(
+                RecentRole(title=e.title, industry=e.company_industry, years=years)
+            )
+    top: dict[uuid.UUID, list[str]] = defaultdict(list)
+    for cid, name in (
+        await db.execute(
+            select(CandidateSkill.candidate_id, Skill.name)
+            .join(Skill, Skill.id == CandidateSkill.skill_id)
+            .where(CandidateSkill.candidate_id.in_(profiles))
+            .order_by(CandidateSkill.years.desc().nulls_last(), Skill.name)
+        )
+    ).all():
+        if len(top[cid]) < 8:
+            top[cid].append(name)
+    out = {}
+    for cid, p in profiles.items():
+        pr = prefs.get(cid)
+        title = (
+            roles[cid][0].title
+            if roles.get(cid)
+            else (pr.desired_titles[0] if pr and pr.desired_titles else None)
+        )
+        out[cid] = TalentCard(
+            candidate_id=cid,
+            title=title,
+            seniority=p.seniority,
+            total_years=float(p.total_years_experience or 0),
+            top_skills=top.get(cid, []),
+            country=p.location_country,
+            work_modes=list(pr.work_modes or []) if pr else [],
+            job_search_status=p.job_search_status,
+            recent_roles=roles.get(cid, []),
+        )
+    return out
+
+
+async def _candidate_pool_for_job(db: AsyncSession, j: JobFeatures) -> list[uuid.UUID]:
+    ids: list[uuid.UUID] = []
+    if j.profile_vec is not None:
+        ids += (
+            await db.scalars(
+                select(CandidateEmbedding.candidate_id)
+                .where(
+                    CandidateEmbedding.kind == "profile",
+                    CandidateEmbedding.model == j.embedding_model,
+                )
+                .order_by(CandidateEmbedding.embedding.cosine_distance(j.profile_vec))
+                .limit(RETRIEVE_K)
+            )
+        ).all()
+    skill_ids = [r.skill.id for r in j.requirements]
+    if skill_ids:
+        ids += (
+            await db.scalars(
+                select(CandidateSkill.candidate_id)
+                .where(CandidateSkill.skill_id.in_(skill_ids))
+                .group_by(CandidateSkill.candidate_id)
+                .order_by(func.count().desc())
+                .limit(RETRIEVE_K)
+            )
+        ).all()
+    ids += (
+        await db.scalars(
+            select(CandidateProfile.id).order_by(CandidateProfile.updated_at.desc()).limit(100)
+        )
+    ).all()
+    return list(dict.fromkeys(ids))
+
+
+async def recommend_candidates(
+    db: AsyncSession, ctx: RequestContext, job_id: uuid.UUID, limit: int = 20
+) -> list[CandidateMatch]:
+    job = await db.scalar(select(Job).where(Job.id == job_id, Job.company_id == ctx.company_id))
+    if job is None:
+        raise not_found("Job")
+    j = (await load_jobs(db, [job_id]))[job_id]
+    j.published = True  # recruiters may preview matches for drafts
+    cands = await load_candidates(db, await _candidate_pool_for_job(db, j))
+    scored = [(cid, engine.score(c, j, "company_to_candidate")) for cid, c in cands.items()]
+    ranked = sorted((x for x in scored if x[1].gated is None), key=lambda x: -x[1].score)[:limit]
+    cards = await _talent_cards(db, [cid for cid, _ in ranked])
+    await _log(db, "company_to_candidate", job_id, ranked, ctx.company_id)
+    await db.commit()
+    return [
+        CandidateMatch(candidate=cards[cid], match=match_out(m))
+        for cid, m in ranked
+        if cid in cards
+    ]
+
+
+async def talent_search(
+    db: AsyncSession, ctx: RequestContext, q: TalentSearchIn
+) -> list[TalentCard]:
+    if q.job_id:
+        matches = await recommend_candidates(db, ctx, q.job_id, q.limit * 2)
+        pool_cards = [
+            m.candidate.model_copy(
+                update={
+                    "match": MatchSummary(
+                        score=m.match.score, band=m.match.band, highlights=m.match.highlights
+                    )
+                }
+            )
+            for m in matches
+        ]
+        return [c for c in pool_cards if _passes(c, q)][: q.limit]
+
+    stmt = select(CandidateProfile.id)
+    if q.seniority:
+        stmt = stmt.where(CandidateProfile.seniority == q.seniority)
+    if q.min_years is not None:
+        stmt = stmt.where(CandidateProfile.total_years_experience >= q.min_years)
+    if q.country:
+        stmt = stmt.where(func.upper(CandidateProfile.location_country) == q.country.upper())
+    if q.skills:
+        resolved = await skills_service.resolve(db, q.skills, create=False)
+        wanted = {s.id for s in resolved.values()}
+        if len(wanted) < len({skills_service.key(s) for s in q.skills}):
+            return []  # an unknown skill can't be matched by anyone
+        stmt = stmt.where(
+            CandidateProfile.id.in_(
+                select(CandidateSkill.candidate_id)
+                .where(CandidateSkill.skill_id.in_(wanted))
+                .group_by(CandidateSkill.candidate_id)
+                .having(func.count() == len(wanted))
+            )
+        )
+    if q.work_mode:
+        stmt = stmt.where(
+            CandidateProfile.id.in_(
+                select(CandidatePreferences.candidate_id).where(
+                    or_(
+                        literal(q.work_mode.value) == any_(CandidatePreferences.work_modes),
+                        func.cardinality(CandidatePreferences.work_modes) == 0,
+                    )
+                )
+            )
+        )
+    sims: dict[uuid.UUID, float] = {}
+    model = LOCAL_MODEL
+    if q.query and q.query.strip():
+        (vec,), model = await embed(db, [q.query.strip()])
+        rows = (
+            await db.execute(
+                select(
+                    CandidateEmbedding.candidate_id,
+                    CandidateEmbedding.embedding.cosine_distance(vec),
+                )
+                .where(
+                    CandidateEmbedding.kind == "profile",
+                    CandidateEmbedding.model == model,
+                    CandidateEmbedding.candidate_id.in_(stmt),
+                )
+                .order_by(CandidateEmbedding.embedding.cosine_distance(vec))
+                .limit(q.limit)
+            )
+        ).all()
+        sims = {cid: 1 - float(dist) for cid, dist in rows}
+        ids = list(sims)
+    else:
+        ids = list(
+            (
+                await db.scalars(
+                    stmt.order_by(CandidateProfile.total_years_experience.desc()).limit(q.limit)
+                )
+            ).all()
+        )
+    cards = await _talent_cards(db, ids)
+    lo, hi = engine.SEMANTIC_RANGE.get(model, engine.DEFAULT_SEMANTIC_RANGE)
+    out = []
+    for cid in ids:
+        if cid not in cards:
+            continue
+        card = cards[cid]
+        if cid in sims:
+            s = round(max(0.0, min(1.0, (sims[cid] - lo) / (hi - lo))), 4)
+            card = card.model_copy(
+                update={"match": MatchSummary(score=s, band=engine.band(s), highlights=[])}
+            )
+        out.append(card)
+    return out
+
+
+def _passes(card: TalentCard, q: TalentSearchIn) -> bool:
+    if q.seniority and card.seniority != q.seniority:
+        return False
+    if q.min_years is not None and card.total_years < q.min_years:
+        return False
+    if q.country and (card.country or "").upper() != q.country.upper():
+        return False
+    return not (q.work_mode and card.work_modes and q.work_mode.value not in card.work_modes)
+
+
+async def candidate_view(
+    db: AsyncSession, ctx: RequestContext, candidate_id: uuid.UUID
+) -> CandidateView:
+    cards = await _talent_cards(db, [candidate_id])
+    if candidate_id not in cards:
+        raise not_found("Candidate")
+    skills = (
+        await db.execute(
+            select(Skill.name, CandidateSkill.years)
+            .join(CandidateSkill, CandidateSkill.skill_id == Skill.id)
+            .where(CandidateSkill.candidate_id == candidate_id)
+            .order_by(CandidateSkill.years.desc().nulls_last(), Skill.name)
+        )
+    ).all()
+    edu = (
+        await db.execute(
+            select(CandidateEducation.degree, CandidateEducation.field_of_study).where(
+                CandidateEducation.candidate_id == candidate_id
+            )
+        )
+    ).all()
+    return CandidateView(
+        **cards[candidate_id].model_dump(),
+        skills=[
+            CandidateSkillView(name=n, years=float(y) if y is not None else None) for n, y in skills
+        ],
+        education=[CandidateEducationView(degree=d, field_of_study=f) for d, f in edu if d or f],
+    )
