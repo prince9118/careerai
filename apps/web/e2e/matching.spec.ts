@@ -74,7 +74,11 @@ test("two-way matching: candidate sees an explained recommendation, recruiter se
 
   // Candidate: recommendation with explanation and skill gap
   await cand.goto("/candidate/recommendations");
-  const card = cand.getByRole("listitem").filter({ hasText: jobTitle });
+  // The skill-gap panel can also mention the job, so anchor on the card's title link.
+  const card = cand
+    .getByRole("listitem")
+    .filter({ has: cand.getByRole("link", { name: jobTitle, exact: true }) })
+    .first();
   await expect(card).toBeVisible();
   await expect(card.getByText("Has 2 of 2 required skills")).toBeVisible();
   await expect(card.getByText("Kubernetes (nice to have)")).toBeVisible();
