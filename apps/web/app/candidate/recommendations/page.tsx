@@ -55,7 +55,7 @@ export default async function RecommendationsPage({ searchParams }: PageProps<"/
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <ul className="stagger grid content-start gap-3">
+        <ul className="grid content-start gap-3">
           {recs.length === 0 && (
             <Card>
               <CardContent className="py-10 text-center text-sm text-muted-foreground">

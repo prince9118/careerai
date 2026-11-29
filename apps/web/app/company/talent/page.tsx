@@ -64,7 +64,7 @@ export default async function TalentPage({ searchParams }: PageProps<"/company/t
         matches.length === 0 ? (
           <Empty />
         ) : (
-          <ul className="stagger grid gap-3">
+          <ul className="grid gap-3">
             {matches.map((m) => (
               <li key={m.candidate.candidate_id}>
                 <TalentCardView
@@ -85,7 +85,7 @@ export default async function TalentPage({ searchParams }: PageProps<"/company/t
       ) : cards.length === 0 ? (
         <Empty />
       ) : (
-        <ul className="stagger grid gap-3">
+        <ul className="grid gap-3">
           {cards.map((c) => (
             <li key={c.candidate_id}>
               <TalentCardView card={c} href={`/company/candidates/${c.candidate_id}${suffix}`} />

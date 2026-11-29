@@ -30,7 +30,7 @@ export default async function CompanyDashboard() {
         </Badge>
       </div>
 
-      <div className="stagger grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardHeader>
             <CardDescription>Team members</CardDescription>

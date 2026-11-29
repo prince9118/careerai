@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRightIcon, CheckIcon, PlusIcon, SparklesIcon } from "lucide-react";
+import { ArrowUpRightIcon, PlusIcon } from "lucide-react";
 
 import { Logo } from "@/components/brand";
 import { buttonVariants } from "@/components/ui/button";
@@ -92,60 +92,51 @@ export default function LandingPage() {
 
       <main className="flex-1">
         {/* Hero */}
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-14 pb-20 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-24 lg:pb-28">
-          <div className="stagger">
-            <p className="mb-6 flex w-fit items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground shadow-glow-sm">
-              <span className="size-1.5 rounded-full bg-brand" />
-              Two-sided AI recruitment
-            </p>
-            <h1 className="text-5xl leading-[1.02] font-normal tracking-tight text-balance sm:text-6xl lg:text-7xl">
-              The right job. The right hire. <em>Matched</em> both ways.
+        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-12 pb-16 sm:px-6 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[1fr_1.1fr] lg:pt-0 lg:pb-0">
+          <div className="stagger max-w-xl">
+            <h1 className="text-[3.4rem] leading-[1.02] font-normal tracking-tight sm:text-7xl">
+              Every match, <em>explained</em>.
             </h1>
-            <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground">
-              CareerPilot matches people and roles on skills, experience and what each side wants next, and
-              tells you why every match fits.
+            <p className="mt-7 max-w-md text-lg leading-relaxed text-pretty text-muted-foreground">
+              CareerPilot matches people and roles on skills, experience and what each side wants next. It
+              remembers your preferences and tells you why every match fits.
             </p>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-9">
               <Link
-                href="/register?type=candidate"
+                href="/register"
                 className={cn(buttonVariants({ size: "lg" }), "group h-12 rounded-xl px-6 text-base")}
               >
-                Find your next role
+                Get started
                 <ArrowUpRightIcon className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </Link>
+            </div>
+            <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span>Start with your resume. Free for candidates.</span>
+              <span aria-hidden className="hidden h-3.5 w-px bg-border sm:block" />
               <Link
                 href="/register?type=company"
-                className={cn(
-                  buttonVariants({ size: "lg", variant: "outline" }),
-                  "h-12 rounded-xl px-6 text-base",
-                )}
+                className="text-foreground underline-offset-4 transition-colors hover:text-brand-ink hover:underline"
               >
-                I&apos;m hiring
+                Hiring? Post a role
               </Link>
-            </div>
-            <p className="mt-5 text-sm text-muted-foreground">
-              Free for candidates · You approve every AI change
             </p>
           </div>
 
-          <HeroVisual />
+          <MatchDiagram />
         </section>
 
         {/* How it works */}
-        <section id="how" className="scroll-mt-20 border-t bg-secondary/50">
-          <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
-            <h2 className="max-w-2xl text-4xl tracking-tight sm:text-5xl">
+        <section id="how" className="scroll-mt-20 border-t">
+          <div className="mx-auto grid max-w-6xl gap-12 px-4 py-24 sm:px-6 lg:grid-cols-[1fr_2fr]">
+            <h2 className="text-4xl tracking-tight sm:text-5xl">
               How it <em>works</em>.
             </h2>
-            <ol className="stagger mt-14 grid gap-px overflow-hidden rounded-2xl border bg-border md:grid-cols-3">
-              {steps.map((s, i) => (
-                <li key={s.verb} className="group bg-card p-8 transition-colors hover:bg-background">
-                  <span className="text-xs text-muted-foreground tabular-nums">0{i + 1}</span>
-                  <p className="mt-6 font-heading text-3xl tracking-tight transition-colors group-hover:text-brand-ink">
-                    {s.verb}
-                  </p>
-                  <h3 className="mt-6 font-sans text-base font-medium tracking-normal">{s.title}</h3>
-                  <p className="mt-2 text-sm text-muted-foreground">{s.body}</p>
+            <ol className="grid gap-10 sm:grid-cols-3 sm:gap-8">
+              {steps.map((s) => (
+                <li key={s.verb} className="border-t border-foreground/80 pt-5">
+                  <p className="font-heading text-2xl tracking-tight">{s.verb}</p>
+                  <h3 className="mt-3 font-sans text-base font-medium tracking-normal">{s.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.body}</p>
                 </li>
               ))}
             </ol>
@@ -164,7 +155,7 @@ export default function LandingPage() {
                 database.
               </p>
             </div>
-            <dl className="stagger border-t">
+            <dl className="border-t">
               {principles.map((p) => (
                 <div
                   key={p.term}
@@ -244,68 +235,153 @@ export default function LandingPage() {
   );
 }
 
-/** Product vignette: a match card and an assistant note over a warm glow. */
-function HeroVisual() {
+type Token = { label: string; note?: string; y: number };
+
+const PROFILE: Token[] = [
+  { label: "Python", note: "6 yrs", y: 96 },
+  { label: "PostgreSQL", note: "5 yrs", y: 152 },
+  { label: "AWS", note: "3 yrs", y: 208 },
+  { label: "Remote", note: "preferred", y: 264 },
+];
+const ROLE: Token[] = [
+  { label: "Python", note: "required", y: 96 },
+  { label: "PostgreSQL", note: "required", y: 152 },
+  { label: "Kubernetes", note: "optional", y: 208 },
+  { label: "Remote", note: "role", y: 264 },
+];
+// [profile row, role row] pairs the engine matched.
+const LINKS: [number, number][] = [
+  [0, 0],
+  [1, 1],
+  [3, 3],
+];
+
+/**
+ * The product's own mechanism, drawn exactly: a profile's skills on the left, a role's
+ * requirements on the right, matched pairs joined, the gap marked, and the one-line reason.
+ * Pure geometry (no picture), with a single draw-in as the page's one motion moment.
+ */
+function MatchDiagram() {
+  const W = 168; // token width
+  const H = 40; // token height
+  const LX = 24; // left column x
+  const RX = 368; // right column x
   return (
-    <div className="relative mx-auto w-full max-w-md lg:max-w-none" aria-hidden>
-      <div className="pointer-events-none absolute -inset-10 -z-10">
-        <div className="absolute top-4 left-6 size-80 animate-float rounded-full bg-brand/45 blur-3xl" />
-        <div className="absolute right-0 bottom-0 size-72 animate-float rounded-full bg-[oklch(0.72_0.17_50/0.35)] blur-3xl [animation-delay:-4s]" />
-      </div>
+    <figure className="relative mx-auto w-full max-w-xl">
+      <div
+        aria-hidden
+        className="absolute -inset-16 -z-10 bg-[radial-gradient(closest-side,oklch(0.8_0.15_70/0.5),oklch(0.8_0.15_70/0.16)_45%,transparent_72%)] blur-2xl"
+      />
+      <svg
+        viewBox="0 0 560 400"
+        className="w-full text-foreground"
+        role="img"
+        aria-labelledby="match-title match-desc"
+      >
+        <title id="match-title">Example match between a candidate profile and a role</title>
+        <desc id="match-desc">
+          Python, PostgreSQL and remote work match. Kubernetes is a nice-to-have the candidate does not list.
+        </desc>
 
-      <div className="animate-fade-up rounded-2xl border bg-card p-5 shadow-glow [animation-delay:150ms]">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs text-muted-foreground">Recommended for you</p>
-            <p className="mt-1 font-heading text-2xl tracking-tight">Senior Backend Engineer</p>
-            <p className="text-sm text-muted-foreground">Remote · Full-time</p>
-          </div>
-          <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-medium text-brand-ink">
-            86% · Strong
-          </span>
-        </div>
-        <ul className="mt-5 grid gap-2 text-sm">
-          {[
-            "Has 3 of 3 required skills",
-            "6 years of experience (role asks for 4–8)",
-            "Remote, like you asked",
-          ].map((t) => (
-            <li key={t} className="flex items-center gap-2">
-              <CheckIcon className="size-4 text-brand-ink" /> {t}
-            </li>
-          ))}
-          <li className="flex items-center gap-2 text-muted-foreground">
-            <span className="w-4 text-center">–</span> Kubernetes (nice to have)
-          </li>
-        </ul>
-        <div className="mt-5 grid gap-1.5">
-          {[
-            ["Skills", 92],
-            ["Experience", 100],
-            ["Preferences", 75],
-          ].map(([label, v]) => (
-            <div key={label as string} className="grid grid-cols-[6rem_1fr] items-center gap-3 text-xs">
-              <span className="text-muted-foreground">{label}</span>
-              <span className="h-1.5 overflow-hidden rounded-full bg-muted">
-                <span
-                  className="block h-full origin-left animate-grow rounded-full bg-brand"
-                  style={{ width: `${v}%` }}
+        <text x={LX} y="56" className="fill-muted-foreground font-sans text-[13px] max-sm:text-[20px]">
+          Your profile
+        </text>
+        <text x={RX} y="56" className="fill-muted-foreground font-sans text-[13px] max-sm:hidden">
+          Senior Backend Engineer
+        </text>
+
+        {/* Connections, drawn in once */}
+        {LINKS.map(([a, b], i) => {
+          const y1 = PROFILE[a]!.y + H / 2;
+          const y2 = ROLE[b]!.y + H / 2;
+          return (
+            <path
+              key={i}
+              d={`M${LX + W} ${y1} C ${LX + W + 100} ${y1}, ${RX - 100} ${y2}, ${RX} ${y2}`}
+              fill="none"
+              stroke="var(--brand)"
+              strokeWidth="3"
+              strokeLinecap="round"
+              pathLength={1}
+              strokeDasharray="1"
+              className="animate-draw"
+              style={{ animationDelay: `${300 + i * 180}ms` }}
+            />
+          );
+        })}
+
+        {[
+          { col: PROFILE, x: LX, side: "left" as const },
+          { col: ROLE, x: RX, side: "right" as const },
+        ].map(({ col, x, side }) =>
+          col.map((t, i) => {
+            const matched = LINKS.some(([a, b]) => (side === "left" ? a : b) === i);
+            const gap = side === "right" && !matched;
+            return (
+              <g key={`${side}-${t.label}`} transform={`translate(${x} ${t.y})`}>
+                <rect
+                  width={W}
+                  height={H}
+                  rx="10"
+                  fill={gap ? "transparent" : "var(--card)"}
+                  stroke="currentColor"
+                  strokeOpacity={matched ? 0.9 : 0.35}
+                  strokeWidth="1.5"
+                  strokeDasharray={gap ? "5 5" : undefined}
                 />
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
+                <text
+                  x="14"
+                  y="25"
+                  className={`font-sans text-[15px] font-medium max-sm:text-[21px] ${matched ? "fill-current" : "fill-muted-foreground"}`}
+                >
+                  {t.label}
+                </text>
+                <text
+                  x={W - 14}
+                  y="25"
+                  textAnchor="end"
+                  className="fill-muted-foreground font-sans text-[12px] max-sm:hidden"
+                >
+                  {t.note}
+                </text>
+              </g>
+            );
+          }),
+        )}
 
-      <div className="relative -mt-4 ml-auto w-[85%] animate-fade-up rounded-2xl border bg-card/95 p-4 shadow-glow-sm backdrop-blur [animation-delay:350ms] sm:-mr-6">
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <SparklesIcon className="size-3.5 text-brand-ink" /> Career assistant
-        </p>
-        <p className="mt-1.5 text-sm">
-          This role fits your Python and PostgreSQL work. Adding Kubernetes would lift 4 more matches. Want a
-          cover letter draft?
-        </p>
-      </div>
-    </div>
+        {/* The gap, annotated */}
+        <path
+          className="max-sm:hidden"
+          d={`M${RX - 14} ${208 + H / 2}h-34`}
+          stroke="currentColor"
+          strokeOpacity="0.35"
+          strokeWidth="1.5"
+          strokeDasharray="3 4"
+        />
+        <text
+          x={RX - 54}
+          y={208 + H / 2 + 4}
+          textAnchor="end"
+          className="fill-muted-foreground font-sans text-[12px] italic max-sm:hidden"
+        >
+          the one gap
+        </text>
+
+        {/* The verdict, in words */}
+        <line x1={LX} x2={RX + W} y1="338" y2="338" stroke="currentColor" strokeOpacity="0.2" />
+        <text x={LX} y="372" className="fill-current font-heading text-[24px] max-sm:text-[30px]">
+          Strong match
+        </text>
+        <text
+          x={RX + W}
+          y="372"
+          textAnchor="end"
+          className="fill-muted-foreground font-sans text-[13px] max-sm:hidden"
+        >
+          2 of 2 required · remote, as you asked
+        </text>
+      </svg>
+      <figcaption className="mt-2 text-right text-xs text-muted-foreground">Illustrative example</figcaption>
+    </figure>
   );
 }

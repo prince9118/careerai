@@ -71,7 +71,7 @@ export default async function CompanyJobsPage({ searchParams }: PageProps<"/comp
           </CardContent>
         </Card>
       ) : (
-        <ul className="stagger grid gap-3">
+        <ul className="grid gap-3">
           {jobs.map((job) => (
             <li key={job.id}>
               <Link

@@ -79,12 +79,12 @@ An editorial, warm look: calm surfaces, a serif voice for headings, and one ambe
 |---|---|
 | Type | **Newsreader** (an editorial serif with true italics) for headings and **Geist** for UI text, both variable fonts self-hosted by `next/font`. Geist Mono for code. An `<em>` inside a heading renders as an amber italic ("Matched *both* ways") |
 | Colour | Warm cream page (`--background`), lighter cream cards, ink-brown text and primary buttons, and an amber brand (`--brand`, `--brand-soft`). Amber is a fill, glow and focus colour; accent text uses `--brand-ink`, which passes contrast |
-| Shadows | `shadow-glow-sm` / `shadow-glow`: a soft amber glow under cards and primary buttons, slightly stronger on hover |
+| Elevation | Declared once: cards use a hairline border only (no border-plus-shadow "ghost card"); primary buttons carry a soft, offset amber shadow |
 | Shape and rhythm | 12 px base radius, 16 px cards, hairline dividers between rows, generous whitespace, pill navigation with a quiet card-coloured active state |
-| Motion | `animate-fade-up` on page entry, a `stagger` utility for lists, a small hover lift on buttons and clickable cards, shimmer skeletons, growing progress and score bars, slow floating glows on the landing and auth pages. All motion is disabled under `prefers-reduced-motion` |
+| Motion | One authored moment per page: the landing diagram draws in, and app pages fade up once on entry. Beyond that, only a small hover lift on buttons and clickable cards, shimmer skeletons and growing progress bars. All motion is disabled under `prefers-reduced-motion` |
 | Dark mode | Follows the operating system (`prefers-color-scheme`); `class="dark"` on `<html>` forces it. Surfaces become warm charcoal, primary buttons turn cream, and the amber stays |
 
-The landing page follows the same language: a left-aligned hero beside a product vignette (a live-looking match card and an assistant note over a warm glow), numbered "how it works" steps, divider-row principles, an FAQ accordion and a closing call to action.
+The landing page follows the same language. A clean split hero puts a one-line serif headline, a short paragraph and one primary action beside an exact diagram of the product's mechanism: a profile's skills and a role's requirements, with matched pairs drawing in, the gap marked and the verdict in words. It's pure geometry, labelled as an illustrative example, and it's the page's one motion moment. Below come a three-step sequence on hairline rules, divider-row principles, an FAQ accordion and a closing call to action. There are no section numbers, eyebrow labels, card grids or decorative illustration.
 
 ## Accessibility
 
