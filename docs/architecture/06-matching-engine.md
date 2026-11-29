@@ -41,7 +41,19 @@ The company-side pool is then loaded **through RLS**, so candidates the company 
 
 `own=True` (the candidate's own view) also loads blocks and dismissals.
 
-Embeddings are built from PII-free text: headline, summary, titles, skills and experience descriptions, without name, contact details, links or employer names. Candidate text goes to OpenAI only with `ai_processing` consent; otherwise it is embedded locally (`local-hash-v1`). If the two vectors come from different models, the semantic component is neutral (0.5) rather than comparing incompatible vectors.
+Embeddings are built from PII-free text: headline, summary, titles, skills and experience descriptions, without name, contact details, links or employer names.
+
+**Two embedding spaces.** Vectors from different models are never compared, so the system keeps everyone comparable this way:
+
+| Entity | Vectors stored |
+|---|---|
+| Candidate | One space. OpenAI `text-embedding-3-small` with `ai_processing` consent and a working provider; otherwise local `local-hash-v1` |
+| Job | **Every space in use**: always local, plus OpenAI when a provider is configured. Job text is public, so no consent applies. `job_embeddings` is keyed by `(job_id, kind, model)` |
+
+- Scoring compares a candidate with the job's vector **in the candidate's space** (`JobFeatures.profile_vec_for`). Only a pair with no common space gets the neutral 0.5.
+- The company-side shortlist and talent search run one nearest-neighbour query per space, so candidates without consent are found as well as the rest. Talent-search similarities are rescaled per model before merging.
+
+**Content hashes.** Each vector stores a hash of its text **and the model that actually produced it**. Refresh is skipped only when the stored vector came from the model that would be used now. A vector that fell back to local (provider down, no credit) is therefore retried on the next refresh, and a candidate who withdraws consent moves back to local vectors. `python -m app.cli reembed` refreshes everything at once, for example after adding an API key or credit; it runs the normal embed tasks, so consent and RLS still apply.
 
 ## 3. Gates
 

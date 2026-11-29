@@ -28,14 +28,7 @@ T = TypeVar("T", bound=BaseModel)
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 MAX_INPUT_CHARS = 24_000
-
-# USD per 1M tokens (input, output). Approximate; used for cost dashboards only.
-PRICING: dict[str, tuple[float, float]] = {
-    "gpt-4.1-mini": (0.40, 1.60),
-    "gpt-4.1": (2.00, 8.00),
-    "gpt-4o-mini": (0.15, 0.60),
-    "text-embedding-3-small": (0.02, 0.0),
-}
+STRUCTURED_MAX_TOKENS = 3_000
 
 
 class LLMError(Exception):
@@ -72,8 +65,9 @@ class Usage:
 
     @property
     def cost_usd(self) -> float:
-        inp, out = PRICING.get(self.model or "", (0.0, 0.0))
-        return round((self.input_tokens * inp + self.output_tokens * out) / 1_000_000, 6)
+        from app.ai import budget
+
+        return round(budget.cost(self.model, self.input_tokens, self.output_tokens), 6)
 
 
 @dataclass
@@ -112,6 +106,15 @@ class LLMClient(Protocol):
     async def embed(self, texts: list[str]) -> list[list[float]]: ...
 
 
+def _is_empty(value: BaseModel, schema: type[BaseModel]) -> bool:
+    """True when the model returned nothing but defaults (only checkable when the schema can
+    be built with no arguments, i.e. every field is optional)."""
+    try:
+        return value == schema()
+    except ValidationError:
+        return False
+
+
 def _strictish_schema(schema: type[BaseModel]) -> dict[str, Any]:
     js = schema.model_json_schema()
     js.setdefault("additionalProperties", False)
@@ -139,17 +142,34 @@ class OpenAIClient:
 
     @property
     def _reasoning(self) -> bool:
-        """Reasoning models (gpt-5, o-series) reject custom temperatures and spend part of
-        the completion budget on hidden reasoning tokens."""
-        return self.model.startswith(("gpt-5", "o1", "o3", "o4"))
+        """Reasoning models (gpt-5, gpt-6, o-series) reject custom temperatures and spend part
+        of the completion budget on hidden reasoning tokens."""
+        return self.model.startswith(("gpt-5", "gpt-6", "o1", "o3", "o4"))
 
     def _sampling(self, temperature: float) -> dict[str, Any]:
-        return {} if self._reasoning else {"temperature": temperature}
+        if not self._reasoning:
+            return {"temperature": temperature}
+        effort = settings.openai_reasoning_effort
+        return {"reasoning_effort": effort} if effort else {}
 
     def _budget(self, max_tokens: int) -> int:
         return max_tokens * 4 if self._reasoning else max_tokens
 
     async def _post(self, path: str, body: dict[str, Any]) -> tuple[dict[str, Any], int]:
+        from app.ai import budget
+
+        try:
+            await budget.ensure(budget.estimate(body))
+        except budget.BudgetExceeded as e:
+            raise LLMError(str(e)) from e
+        data, latency = await self._send(path, body)
+        u = data.get("usage") or {}
+        await budget.charge(
+            budget.cost(body.get("model"), u.get("prompt_tokens", 0), u.get("completion_tokens", 0))
+        )
+        return data, latency
+
+    async def _send(self, path: str, body: dict[str, Any]) -> tuple[dict[str, Any], int]:
         start = time.perf_counter()
         for attempt in range(3):
             try:
@@ -193,6 +213,8 @@ class OpenAIClient:
                     "model": self.model,
                     "messages": messages,
                     **self._sampling(0),
+                    # Bounds the cost of one call (a long resume fits well within this).
+                    "max_completion_tokens": self._budget(STRUCTURED_MAX_TOKENS),
                     "response_format": {
                         "type": "json_schema",
                         "json_schema": {
@@ -208,21 +230,25 @@ class OpenAIClient:
             total.latency_ms += u.latency_ms
             content = data["choices"][0]["message"].get("content") or ""
             try:
-                return LLMResult(
-                    schema.model_validate_json(content), total, prompt.version, attempt
-                )
+                value = schema.model_validate_json(content)
             except ValidationError as e:
-                messages += [
-                    {"role": "assistant", "content": content},
-                    {
-                        "role": "user",
-                        "content": (
-                            f"That JSON was invalid: {e.errors()[:5]}. "
-                            "Reply with corrected JSON only."
-                        ),
-                    },
-                ]
-        raise LLMError(f"{schema.__name__} output failed validation twice")
+                feedback = (
+                    f"That JSON was invalid: {e.errors()[:5]}. Reply with corrected JSON only."
+                )
+            else:
+                if not _is_empty(value, schema):
+                    return LLMResult(value, total, prompt.version, attempt)
+                # Small models sometimes return a valid but empty object for an all-optional
+                # schema. Treat that as a miss: ask once more, then let the caller fall back.
+                feedback = (
+                    "That JSON is empty. Extract every field the document actually states, "
+                    "and reply with JSON only."
+                )
+            messages += [
+                {"role": "assistant", "content": content},
+                {"role": "user", "content": feedback},
+            ]
+        raise LLMError(f"{schema.__name__} output was invalid or empty twice")
 
     async def text(self, prompt: Prompt, user: str, max_tokens: int = 1200) -> LLMResult:
         data, latency = await self._post(

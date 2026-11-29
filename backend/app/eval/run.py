@@ -623,11 +623,23 @@ async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--provider", choices=["offline", "openai"], default="offline")
     ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--resumes", type=int, default=60)
-    ap.add_argument("--jds", type=int, default=30)
-    ap.add_argument("--jobs", type=int, default=30)
-    ap.add_argument("--candidates", type=int, default=60)
+    ap.add_argument("--resumes", type=int, default=None)
+    ap.add_argument("--jds", type=int, default=None)
+    ap.add_argument("--jobs", type=int, default=None)
+    ap.add_argument("--candidates", type=int, default=None)
     a = ap.parse_args()
+    # Real-model runs cost money: smaller default samples (about $0.05 with gpt-5-nano).
+    # Pass explicit sizes for a fuller run; the provider budget caps spend either way.
+    small = a.provider == "openai"
+    a.resumes = a.resumes or (12 if small else 60)
+    a.jds = a.jds or (10 if small else 30)
+    a.jobs = a.jobs or (10 if small else 30)
+    a.candidates = a.candidates or (30 if small else 60)
+    spend_before = 0.0
+    if small:
+        from app.ai import budget
+
+        spend_before = await budget.spent()
     synth = Synth(a.seed)
     results = {
         "generated_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
@@ -647,6 +659,11 @@ async def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     print(render(results))
+    if small:
+        spent = await budget.spent()
+        print(
+            f"Provider spend for this run: ${spent - spend_before:.4f} (period total ${spent:.4f})"
+        )
 
 
 if __name__ == "__main__":

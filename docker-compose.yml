@@ -45,6 +45,9 @@ services:
       CP_TASK_BACKEND: celery
       # Set to enable OpenAI-backed AI features (otherwise offline implementations run).
       CP_OPENAI_API_KEY: ${CP_OPENAI_API_KEY:-}
+      CP_OPENAI_CHAT_MODEL: ${CP_OPENAI_CHAT_MODEL:-gpt-5-nano}
+      # Hard cap on OpenAI spend per calendar month; 0 keeps everything offline (free).
+      CP_AI_BUDGET_USD: ${CP_AI_BUDGET_USD:-10}
     depends_on:
       postgres: { condition: service_healthy }
 

@@ -3,6 +3,8 @@
     python -m app.cli bootstrap-db   # ensure the API's non-owner login role exists
     python -m app.cli seed-skills    # upsert the curated skills taxonomy
     python -m app.cli seed-demo      # idempotent demo companies, jobs and candidates
+    python -m app.cli reembed        # refresh every candidate and job embedding
+    python -m app.cli ai-spend       # provider spend against the budget
 
 Run as the database owner (CP_MIGRATION_DATABASE_URL / CP_DB_OWNER_URL) before migrations.
 """
@@ -85,7 +87,52 @@ def seed_demo() -> int:
     return seed_main(sys.argv[2:])
 
 
-COMMANDS = {"bootstrap-db": bootstrap_db, "seed-skills": seed_skills, "seed-demo": seed_demo}
+def reembed() -> int:
+    """Refresh every embedding, e.g. after adding an OpenAI key or credit.
+
+    Runs the normal embed tasks, so each candidate's AI consent and RLS still apply, and
+    unchanged vectors from the right model are skipped by their content hash."""
+    import asyncio
+
+    from app.core.tasks import run_task
+    from app.modules.matching import embedding  # noqa: F401  (registers the tasks)
+
+    with psycopg.connect(_owner_dsn()) as conn:
+        candidates = conn.execute("SELECT id, user_id FROM candidate_profiles").fetchall()
+        jobs = conn.execute("SELECT id, company_id FROM jobs").fetchall()
+
+    async def run() -> None:
+        for cid, uid in candidates:
+            await run_task("embed_candidate", candidate_id=cid, user_id=uid)
+        for jid, coid in jobs:
+            await run_task("embed_job", job_id=jid, company_id=coid)
+
+    asyncio.run(run())
+    print(f"reembed: checked {len(candidates)} candidates and {len(jobs)} jobs")
+    return 0
+
+
+def ai_spend() -> int:
+    import asyncio
+
+    from app.ai import budget
+
+    cfg = get_settings()
+    used = asyncio.run(budget.spent())
+    print(
+        f"ai-spend: ${used:.4f} of ${cfg.ai_budget_usd:.2f} "
+        f"({budget.period_key()}, model {cfg.openai_chat_model})"
+    )
+    return 0
+
+
+COMMANDS = {
+    "bootstrap-db": bootstrap_db,
+    "seed-skills": seed_skills,
+    "seed-demo": seed_demo,
+    "reembed": reembed,
+    "ai-spend": ai_spend,
+}
 
 
 def main(argv: list[str]) -> int:

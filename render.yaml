@@ -63,6 +63,11 @@ services:
       # Leave empty to run every AI feature with its offline implementation.
       - key: CP_OPENAI_API_KEY
         sync: false
+      - key: CP_OPENAI_CHAT_MODEL
+        value: gpt-5-nano
+      # Hard monthly cap on OpenAI spend; AI features fall back to offline once reached.
+      - key: CP_AI_BUDGET_USD
+        value: "10"
 
   - type: web
     name: careerpilot-web

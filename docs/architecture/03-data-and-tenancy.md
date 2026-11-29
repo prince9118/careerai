@@ -7,7 +7,7 @@
 | Data | Where | Notes |
 |---|---|---|
 | Relational state | PostgreSQL 16 | 34 tables, UUIDv7 primary keys (time-ordered, never sequential in URLs) |
-| Vectors | pgvector `vector(1536)` columns with HNSW (cosine) indexes | `candidate_embeddings`, `job_embeddings`; two kinds each: `profile` and `titles` |
+| Vectors | pgvector `vector(1536)` columns with HNSW (cosine) indexes | `candidate_embeddings` (one model per candidate), `job_embeddings` (one row per model); two kinds each: `profile` and `titles` |
 | Resume files | `resume_files` (bytea), separate from `resumes` metadata | Listing resumes never loads bytes; same RLS and backups as everything else; 5 MB cap |
 | Rate-limit counters, task broker | Redis | Nothing durable lives only in Redis |
 
@@ -91,6 +91,7 @@ Alembic, one file per milestone. Every migration grants privileges to the role f
 | 0006 | Applications, events, notes, interviews, access grants, contact requests, notifications; grant and notify functions; resume policies for companies |
 | 0007 | Conversations, messages, memories, pending actions (owner-only) |
 | 0008 | `cp_candidate_ai_ok` for consent-aware company AI features |
+| 0009 | `job_embeddings` keyed by `(job_id, kind, model)`, so each job can hold a local and a provider vector |
 
 CI checks that the models and migrations match (`alembic check`).
 

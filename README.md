@@ -50,7 +50,11 @@ echo "CP_OPENAI_API_KEY=sk-..." >> .env
 docker compose up -d api worker
 ```
 
-AI features use a candidate's data only if that candidate allowed AI processing in Settings (the demo candidate has). The model defaults to `gpt-4.1-mini`; override it with `CP_OPENAI_CHAT_MODEL`. Every call is logged in `ai_runs`, with tokens and cost.
+AI features use a candidate's data only if that candidate allowed AI processing in Settings (the demo candidate has). Costs are kept to a minimum:
+
+- **Cheapest models:** `gpt-5-nano` with minimal reasoning for all text work, and `text-embedding-3-small` for vectors. Override them with `CP_OPENAI_CHAT_MODEL` and `CP_OPENAI_EMBEDDING_MODEL`.
+- **Hard cap:** `CP_AI_BUDGET_USD` (default **$10 per calendar month**). Every request is priced before it is sent; one that could cross the cap is refused, and the feature falls back to its offline version. `python -m app.cli ai-spend` shows spend so far.
+- **Free testing:** backend tests and CI use a fake model and never call OpenAI. To run the E2E suite locally for free, start the stack without the key: `CP_OPENAI_API_KEY= docker compose up -d api worker`. `--provider openai` evals use small samples by default and print what they cost. Every call is logged in `ai_runs`, with tokens and cost.
 
 ## Demo accounts
 
@@ -85,7 +89,7 @@ cd apps/web && npm install && npm run dev
 ## Tests
 
 ```bash
-cd backend && uv run pytest           # 372 tests: auth, RLS, authorization matrix, profiles, jobs, AI, matching, applications, agents
+cd backend && uv run pytest           # 386 tests: auth, RLS, authorization matrix, profiles, jobs, AI, matching, applications, agents
 cd backend && uv run ruff check . && uv run mypy app
 cd apps/web && npm run lint && npm run typecheck && npm run build
 cd apps/web && npm run e2e            # Playwright against the running stack (13 end-to-end tests)

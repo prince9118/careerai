@@ -52,7 +52,7 @@ class JobEmbedding(Base):
     )
     kind: Mapped[str] = mapped_column(String(20), primary_key=True)
     company_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
-    model: Mapped[str] = mapped_column(String(80))
+    model: Mapped[str] = mapped_column(String(80), primary_key=True)
     content_hash: Mapped[str] = mapped_column(String(64))
     embedding: Mapped[list[float]] = mapped_column(Vector(DIMS))
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())

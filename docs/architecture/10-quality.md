@@ -14,7 +14,7 @@
 | End to end | Playwright (Chromium) against the Compose stack | Real browser journeys across both portals |
 | Evaluation | `python -m app.eval.run` | Quality metrics for parsing, extraction, ranking and explanations |
 
-The backend has 372 tests in 15 files, and they run against a database migrated with the real Alembic migrations. Tests run as the non-owner app role, so RLS is part of every test, not a special case.
+The backend has 386 tests in 17 files, and they run against a database migrated with the real Alembic migrations. Tests run as the non-owner app role, so RLS is part of every test, not a special case.
 
 ### Fixtures that make this practical
 
@@ -73,6 +73,13 @@ Caveats, also listed in the report:
 
 - Synthetic data is cleaner than real resumes, so parsing scores are an upper bound for the offline parser.
 - The relevance rubric, like the engine, values skill coverage, which favours the engine. The suite is most useful for ablations and regressions, not as an absolute claim.
+
+## Keeping test costs at zero
+
+- Backend tests replace the provider with `FakeLLM` (or a mock HTTP transport for gateway tests), so they never call OpenAI.
+- CI has no API key, so the E2E job exercises every offline path for free.
+- Locally, the E2E suite uses whatever key the stack has. To run it for free: `CP_OPENAI_API_KEY= docker compose up -d api worker`, then run Playwright.
+- `--provider openai` evals default to small samples (12 resumes, 10 job descriptions, 10 × 30 ranking) and print the spend for the run. The monthly cap applies to them like everything else.
 
 ## Running everything
 

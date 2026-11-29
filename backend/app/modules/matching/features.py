@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.embeddings import LOCAL_MODEL
 from app.core.enums import JobStatus
 from app.modules.candidates.models import (
     CandidateCompanyBlock,
@@ -201,13 +202,19 @@ async def load_jobs(db: AsyncSession, job_ids: Iterable[uuid.UUID]) -> dict[uuid
         reqs[js.job_id].append(
             JobRequirement(SkillRef(sid, name, parent), js.importance.value, _f(js.min_years))
         )
-    vecs = {
-        (e.job_id, e.kind): e
-        for e in (await db.scalars(select(JobEmbedding).where(JobEmbedding.job_id.in_(ids)))).all()
-    }
+    spaces: dict[uuid.UUID, dict[str, dict[str, list[float]]]] = defaultdict(dict)
+    for e in (await db.scalars(select(JobEmbedding).where(JobEmbedding.job_id.in_(ids)))).all():
+        spaces[e.job_id].setdefault(e.model, {})[e.kind] = list(e.embedding)
     out: dict[uuid.UUID, JobFeatures] = {}
     for job, industry in rows:
-        prof_vec, title_vec = vecs.get((job.id, "profile")), vecs.get((job.id, "titles"))
+        by_model = {
+            m: (v.get("profile"), v.get("titles")) for m, v in spaces.get(job.id, {}).items()
+        }
+        # Default vector: the provider's when present (better quality), else local.
+        default = next((m for m in by_model if m != LOCAL_MODEL), None) or (
+            LOCAL_MODEL if LOCAL_MODEL in by_model else None
+        )
+        prof, titles = by_model.get(default, (None, None)) if default else (None, None)
         out[job.id] = JobFeatures(
             job_id=str(job.id),
             company_id=str(job.company_id),
@@ -226,8 +233,9 @@ async def load_jobs(db: AsyncSession, job_ids: Iterable[uuid.UUID]) -> dict[uuid
             salary_period=job.salary_period.value,
             employment_type=job.employment_type.value,
             published=job.status is JobStatus.published,
-            profile_vec=list(prof_vec.embedding) if prof_vec is not None else None,
-            titles_vec=list(title_vec.embedding) if title_vec is not None else None,
-            embedding_model=prof_vec.model if prof_vec is not None else None,
+            profile_vec=prof,
+            titles_vec=titles,
+            embedding_model=default,
+            vectors=by_model,
         )
     return out

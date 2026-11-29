@@ -107,6 +107,14 @@ class JobFeatures:
     profile_vec: list[float] | None = None
     titles_vec: list[float] | None = None
     embedding_model: str | None = None
+    # Every space the job is embedded in: model -> (profile, titles). Jobs keep a local vector
+    # plus the provider's, so candidates embedded either way remain comparable.
+    vectors: dict[str, tuple[list[float] | None, list[float] | None]] = field(default_factory=dict)
+
+    def profile_vec_for(self, model: str | None) -> list[float] | None:
+        if model is not None and model in self.vectors:
+            return self.vectors[model][0]
+        return self.profile_vec if model == self.embedding_model else None
 
 
 @dataclass
@@ -228,12 +236,11 @@ def _semantic_range(model: str | None) -> tuple[float, float]:
 
 
 def semantic_component(c: CandidateFeatures, j: JobFeatures) -> dict[str, object]:
-    if c.embedding_model != j.embedding_model:
-        return {"score": 0.5, "similarity": None}
-    sim = _cos(c.profile_vec, j.profile_vec)
+    # Compare in the candidate's embedding space; neutral if the job has no vector there.
+    sim = _cos(c.profile_vec, j.profile_vec_for(c.embedding_model))
     if sim is None:
         return {"score": 0.5, "similarity": None}
-    lo, hi = _semantic_range(j.embedding_model)
+    lo, hi = _semantic_range(c.embedding_model)
     return {"score": round(_rescale(sim, lo, hi), 4), "similarity": round(sim, 4)}
 
 

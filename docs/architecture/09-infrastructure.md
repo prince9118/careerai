@@ -91,7 +91,10 @@ Actions are pinned to major versions (`actions/checkout@v7`, `actions/setup-node
 | `CP_JWT_SECRET` | dev value | Must be set in prod |
 | `CP_EMAIL_BACKEND` | `smtp` | `smtp`, `resend`, `console`, `memory` |
 | `CP_OPENAI_API_KEY` | unset | Enables provider-backed AI |
-| `CP_OPENAI_CHAT_MODEL` | `gpt-4.1-mini` | Chat and structured outputs |
+| `CP_OPENAI_CHAT_MODEL` | `gpt-5-nano` | Chat, structured outputs and all other text work (cheapest capable model) |
+| `CP_OPENAI_REASONING_EFFORT` | `minimal` | Sent to reasoning models to keep hidden reasoning tokens low |
+| `CP_AI_BUDGET_USD` | `10` | Hard cap on provider spend per period; `0` keeps everything offline |
+| `CP_AI_BUDGET_PERIOD` | `month` | `month` (resets each calendar month) or `total` |
 | `CP_OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | Embeddings (1536 dimensions) |
 | `CP_RATE_LIMIT_SCALE` | `1.0` | Multiplies every rate limit |
 | `CP_SEED_DEMO` | unset | Seed demo data at start |

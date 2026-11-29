@@ -26,31 +26,50 @@ from app.modules.matching.models import CandidateEmbedding, JobEmbedding
 from app.modules.skills.models import Skill
 
 
+def provider_model() -> str | None:
+    """The provider's embedding model when one is configured, else None.
+    (The test FakeLLM embeds locally, so it counts as no provider here.)"""
+    llm = get_llm()
+    if llm is None or llm.provider == "fake":
+        return None
+    return settings.openai_embedding_model
+
+
 def active_model(allow_provider: bool = True) -> str:
-    return (
-        settings.openai_embedding_model if allow_provider and get_llm() is not None else LOCAL_MODEL
-    )
+    return (provider_model() if allow_provider else None) or LOCAL_MODEL
+
+
+async def _provider_vectors(db: AsyncSession, texts: list[str]) -> list[list[float]] | None:
+    llm = get_llm()
+    if llm is None:
+        return None
+    try:
+        return await llm.embed(texts)
+    except LLMError as e:
+        await record_run(db, task="embed", provider=llm.provider, status="error", error=str(e))
+        return None
 
 
 async def embed(
     db: AsyncSession, texts: list[str], *, allow_provider: bool = True
 ) -> tuple[list[list[float]], str]:
     """Vectors and the model that produced them; falls back to local on provider failure."""
-    llm = get_llm() if allow_provider else None
-    if llm is not None:
-        try:
-            vecs = await llm.embed(texts)
-            model = (
-                settings.openai_embedding_model
-                if llm.provider == "openai"
-                else f"{llm.provider}-embed"
-            )
-            if llm.provider == "fake":
-                model = LOCAL_MODEL  # FakeLLM embeds locally; keep vectors comparable in tests
-            return vecs, model
-        except LLMError as e:
-            await record_run(db, task="embed", provider=llm.provider, status="error", error=str(e))
+    if allow_provider and provider_model() is not None:
+        vecs = await _provider_vectors(db, texts)
+        if vecs is not None:
+            return vecs, active_model()
     return [local_embedding(t) for t in texts], LOCAL_MODEL
+
+
+async def embed_spaces(db: AsyncSession, text: str) -> dict[str, list[float]]:
+    """One query vector per embedding space in use: always local, plus the provider's.
+    Lets a search reach candidates embedded locally (no AI consent) as well as the rest."""
+    out = {LOCAL_MODEL: local_embedding(text)}
+    if provider_model() is not None:
+        vecs = await _provider_vectors(db, [text])
+        if vecs is not None:
+            out[active_model()] = vecs[0]
+    return out
 
 
 def _hash(model: str, *texts: str) -> str:
@@ -60,7 +79,8 @@ def _hash(model: str, *texts: str) -> str:
 async def refresh_candidate(
     db: AsyncSession, candidate_id: uuid.UUID, *, allow_provider: bool
 ) -> bool:
-    """(Re)embed a candidate if their text changed. Returns True when vectors were written."""
+    """(Re)embed a candidate if their text or permitted model changed.
+    Returns True when vectors were written."""
     profile = await db.get(CandidateProfile, candidate_id)
     if profile is None:
         return False
@@ -91,14 +111,17 @@ async def refresh_candidate(
     )
     if not profile_text:
         return False
-    model = active_model(allow_provider)
-    h = _hash(model, profile_text, titles_text)
+    texts = (profile_text, titles_text or profile_text)
     current = await db.get(CandidateEmbedding, (candidate_id, "profile"))
-    if current is not None and current.content_hash == h:
+    # Skip only when the stored vector came from the model we would use now. A vector that
+    # fell back to local (provider down, no credit) is retried; withdrawing consent moves the
+    # candidate back to local vectors.
+    if current is not None and current.content_hash == _hash(active_model(allow_provider), *texts):
         return False
-    vecs, model = await embed(
-        db, [profile_text, titles_text or profile_text], allow_provider=allow_provider
-    )
+    vecs, model = await embed(db, list(texts), allow_provider=allow_provider)
+    h = _hash(model, *texts)
+    if current is not None and current.content_hash == h:
+        return False  # fell back again and nothing changed: keep what is stored
     for kind, vec in zip(("profile", "titles"), vecs, strict=True):
         await db.execute(
             insert(CandidateEmbedding)
@@ -114,6 +137,8 @@ async def refresh_candidate(
 
 
 async def refresh_job(db: AsyncSession, job_id: uuid.UUID) -> bool:
+    """Embed a job in every space in use (local always, provider when configured).
+    Job text is public, so no consent applies. Returns True when any vector was written."""
     job = await db.get(Job, job_id)
     if job is None:
         return False
@@ -127,30 +152,38 @@ async def refresh_job(db: AsyncSession, job_id: uuid.UUID) -> bool:
     ).all()
     required = [n for n, imp in rows if imp.value == "required"]
     preferred = [n for n, imp in rows if imp.value == "preferred"]
-    profile_text, titles_text = job_texts(job, required, preferred)
-    model = active_model()
-    h = _hash(model, profile_text, titles_text)
-    current = await db.get(JobEmbedding, (job_id, "profile"))
-    if current is not None and current.content_hash == h:
-        return False
-    vecs, model = await embed(db, [profile_text, titles_text])
-    for kind, vec in zip(("profile", "titles"), vecs, strict=True):
-        await db.execute(
-            insert(JobEmbedding)
-            .values(
-                job_id=job_id,
-                kind=kind,
-                company_id=job.company_id,
-                model=model,
-                content_hash=h,
-                embedding=vec,
-            )
-            .on_conflict_do_update(
-                index_elements=["job_id", "kind"],
-                set_={"model": model, "content_hash": h, "embedding": vec},
-            )
+    texts = job_texts(job, required, preferred)
+    wrote = False
+    for model in [LOCAL_MODEL, *([m] if (m := provider_model()) else [])]:
+        h = _hash(model, *texts)
+        current = await db.get(JobEmbedding, (job_id, "profile", model))
+        if current is not None and current.content_hash == h:
+            continue
+        vecs = (
+            [local_embedding(t) for t in texts]
+            if model == LOCAL_MODEL
+            else await _provider_vectors(db, list(texts))
         )
-    return True
+        if vecs is None:
+            continue  # provider unavailable: the local vector keeps the job matchable
+        for kind, vec in zip(("profile", "titles"), vecs, strict=True):
+            await db.execute(
+                insert(JobEmbedding)
+                .values(
+                    job_id=job_id,
+                    kind=kind,
+                    company_id=job.company_id,
+                    model=model,
+                    content_hash=h,
+                    embedding=vec,
+                )
+                .on_conflict_do_update(
+                    index_elements=["job_id", "kind", "model"],
+                    set_={"content_hash": h, "embedding": vec},
+                )
+            )
+        wrote = True
+    return wrote
 
 
 def _uuid(v: uuid.UUID | str) -> uuid.UUID:

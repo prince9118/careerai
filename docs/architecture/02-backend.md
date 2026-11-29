@@ -114,7 +114,7 @@ List endpoints that can grow use keyset pagination: `Page[T] = {items, next_curs
 |---|---|---|
 | `parse_resume` | Resume upload | Extract text (pypdf / python-docx), parse with the LLM if consented else offline, store the proposal, set status `parsed` or `failed` |
 | `embed_candidate` | Profile, skills, experience or preference change | Build PII-free text, skip if the content hash is unchanged, embed (OpenAI with consent, else local), upsert vectors |
-| `embed_job` | Job create, update or publish | Same, for jobs |
+| `embed_job` | Job create, update or publish | Same, for jobs, in every embedding space in use (local always, OpenAI when configured) |
 
 **Deviation from the design:** there is no Celery beat. Expiry (pending actions, contact requests, invitations) is checked when the row is read, which needs no scheduler on the free hosting plan.
 
@@ -135,5 +135,6 @@ Some tables are insert-only for the app role: `audit_logs`, `notifications` (for
 | `bootstrap-db` | With the owner connection, creates or re-passwords the `careerpilot_app` login role (`NOSUPERUSER NOBYPASSRLS`) |
 | `seed-skills` | Upserts the curated skill taxonomy |
 | `seed-demo [--reset]` | Creates the demo company, recruiter, jobs, candidates and applications **through the public API**, so seeding exercises the same permission and RLS paths |
+| `reembed` | Runs the embed tasks for every candidate and job: upgrades fallback vectors once a provider works, and adds missing spaces. Unchanged, up-to-date vectors are skipped |
 
 `start.sh` (container entrypoint) runs `bootstrap-db`, `alembic upgrade head`, `seed-skills`, optionally `seed-demo` (`CP_SEED_DEMO=true`), then uvicorn.

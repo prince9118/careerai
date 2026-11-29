@@ -54,9 +54,15 @@ class Settings(BaseSettings):
     # AI. Without an API key every AI service uses its deterministic offline implementation.
     openai_api_key: SecretStr | None = None
     openai_base_url: str = "https://api.openai.com/v1"
-    openai_chat_model: str = "gpt-4.1-mini"
+    # Cheapest capable models by default: gpt-5-nano for text, text-embedding-3-small for
+    # vectors. Reasoning effort "minimal" keeps hidden reasoning tokens (billed as output) low.
+    openai_chat_model: str = "gpt-5-nano"
     openai_embedding_model: str = "text-embedding-3-small"
+    openai_reasoning_effort: str | None = "minimal"
     llm_timeout_seconds: float = 60.0
+    # Hard cap on provider spend. 0 disables provider calls entirely (everything offline).
+    ai_budget_usd: float = 10.0
+    ai_budget_period: Literal["month", "total"] = "month"
     # Celery workers run each task in a fresh event loop, so they must not pool connections.
     db_null_pool: bool = False
 

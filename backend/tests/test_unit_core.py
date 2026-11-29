@@ -147,3 +147,59 @@ async def test_llm_gateway_retries_transient_rate_limits(monkeypatch: object) ->
     client = llm.OpenAIClient("sk-test", transport=httpx.MockTransport(lambda r: replies.pop(0)))
     res = await client.text(llm.load_prompt("jd_generate"), "brief")
     assert res.value == "ok"
+
+
+async def test_reasoning_models_get_no_custom_temperature() -> None:
+    """gpt-5/gpt-6 style models reject custom temperatures; older chat models keep them."""
+    import json
+
+    import httpx
+
+    from app.ai.llm import OpenAIClient, load_prompt
+
+    bodies: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}], "usage": {}})
+
+    for model in ("gpt-6-luna", "gpt-4.1-mini"):
+        client = OpenAIClient("sk-test", model=model, transport=httpx.MockTransport(handler))
+        await client.text(load_prompt("jd_generate"), "brief", max_tokens=100)
+    luna, legacy = bodies
+    assert luna["model"] == "gpt-6-luna" and "temperature" not in luna
+    assert luna["max_completion_tokens"] == 400  # room for hidden reasoning tokens
+    assert legacy["temperature"] == 0.4 and legacy["max_completion_tokens"] == 100
+
+
+async def test_empty_structured_output_is_retried_once() -> None:
+    """A valid-but-empty answer for an all-optional schema gets one nudge, then fails over."""
+    import json
+
+    import httpx
+    import pytest
+
+    from app.ai.llm import LLMError, OpenAIClient, load_prompt
+    from app.ai.schemas import JobRequirementsProposal
+
+    def reply(content: str) -> httpx.Response:
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": content}}], "usage": {}}
+        )
+
+    filled = json.dumps({"skills": [{"name": "Python"}], "work_mode": "remote"})
+    replies = [reply("{}"), reply(filled)]
+    sent: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return replies.pop(0)
+
+    client = OpenAIClient("sk-test", model="gpt-5-nano", transport=httpx.MockTransport(handler))
+    res = await client.structured(load_prompt("jd_extract"), "JD", JobRequirementsProposal)
+    assert [s.name for s in res.value.skills] == ["Python"] and res.attempts == 2
+    assert "empty" in str(sent[1]["messages"][-1]["content"])  # type: ignore[index]
+
+    replies[:] = [reply("{}"), reply("{}")]
+    with pytest.raises(LLMError, match="empty"):
+        await client.structured(load_prompt("jd_extract"), "JD", JobRequirementsProposal)

@@ -7,7 +7,6 @@ from datetime import date
 from sqlalchemy import any_, func, insert, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai.embeddings import LOCAL_MODEL
 from app.core.context import RequestContext
 from app.core.enums import JobStatus
 from app.core.errors import not_found
@@ -21,7 +20,7 @@ from app.modules.candidates.models import (
 from app.modules.jobs import service as jobs_service
 from app.modules.jobs.models import Job, JobSkill
 from app.modules.matching import engine
-from app.modules.matching.embedding import embed
+from app.modules.matching.embedding import embed_spaces
 from app.modules.matching.engine import CandidateFeatures, JobFeatures, Match
 from app.modules.matching.features import load_candidates, load_jobs
 from app.modules.matching.models import (
@@ -341,15 +340,19 @@ async def _talent_cards(db: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUI
 
 async def _candidate_pool_for_job(db: AsyncSession, j: JobFeatures) -> list[uuid.UUID]:
     ids: list[uuid.UUID] = []
-    if j.profile_vec is not None:
+    # One nearest-neighbour search per embedding space, so candidates embedded locally (no AI
+    # consent) are found as well as those embedded by the provider.
+    spaces = {m: v[0] for m, v in j.vectors.items() if v[0] is not None} or (
+        {j.embedding_model: j.profile_vec}
+        if j.profile_vec is not None and j.embedding_model
+        else {}
+    )
+    for model, vec in spaces.items():
         ids += (
             await db.scalars(
                 select(CandidateEmbedding.candidate_id)
-                .where(
-                    CandidateEmbedding.kind == "profile",
-                    CandidateEmbedding.model == j.embedding_model,
-                )
-                .order_by(CandidateEmbedding.embedding.cosine_distance(j.profile_vec))
+                .where(CandidateEmbedding.kind == "profile", CandidateEmbedding.model == model)
+                .order_by(CandidateEmbedding.embedding.cosine_distance(vec))
                 .limit(RETRIEVE_K)
             )
         ).all()
@@ -464,27 +467,28 @@ async def talent_search(
                 )
             )
         )
-    sims: dict[uuid.UUID, float] = {}
-    model = LOCAL_MODEL
+    sims: dict[uuid.UUID, float] = {}  # already rescaled to 0..1 per embedding space
     if q.query and q.query.strip():
-        (vec,), model = await embed(db, [q.query.strip()])
-        rows = (
-            await db.execute(
-                select(
-                    CandidateEmbedding.candidate_id,
-                    CandidateEmbedding.embedding.cosine_distance(vec),
+        for model, vec in (await embed_spaces(db, q.query.strip())).items():
+            lo, hi = engine.SEMANTIC_RANGE.get(model, engine.DEFAULT_SEMANTIC_RANGE)
+            rows = (
+                await db.execute(
+                    select(
+                        CandidateEmbedding.candidate_id,
+                        CandidateEmbedding.embedding.cosine_distance(vec),
+                    )
+                    .where(
+                        CandidateEmbedding.kind == "profile",
+                        CandidateEmbedding.model == model,
+                        CandidateEmbedding.candidate_id.in_(stmt),
+                    )
+                    .order_by(CandidateEmbedding.embedding.cosine_distance(vec))
+                    .limit(q.limit)
                 )
-                .where(
-                    CandidateEmbedding.kind == "profile",
-                    CandidateEmbedding.model == model,
-                    CandidateEmbedding.candidate_id.in_(stmt),
-                )
-                .order_by(CandidateEmbedding.embedding.cosine_distance(vec))
-                .limit(q.limit)
-            )
-        ).all()
-        sims = {cid: 1 - float(dist) for cid, dist in rows}
-        ids = list(sims)
+            ).all()
+            for cid, dist in rows:
+                sims[cid] = max(0.0, min(1.0, (1 - float(dist) - lo) / (hi - lo)))
+        ids = sorted(sims, key=lambda cid: -sims[cid])[: q.limit]
     else:
         ids = list(
             (
@@ -494,14 +498,13 @@ async def talent_search(
             ).all()
         )
     cards = await _talent_cards(db, ids)
-    lo, hi = engine.SEMANTIC_RANGE.get(model, engine.DEFAULT_SEMANTIC_RANGE)
     out = []
     for cid in ids:
         if cid not in cards:
             continue
         card = cards[cid]
         if cid in sims:
-            s = round(max(0.0, min(1.0, (sims[cid] - lo) / (hi - lo))), 4)
+            s = round(sims[cid], 4)
             card = card.model_copy(
                 update={"match": MatchSummary(score=s, band=engine.band(s), highlights=[])}
             )

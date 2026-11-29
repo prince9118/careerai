@@ -28,10 +28,11 @@ flowchart LR
 | Provider | `OpenAIClient`: Chat Completions over `httpx`, JSON-schema `response_format` for structured output, tool calling for agents, `/embeddings` |
 | Structured output | The Pydantic schema becomes the JSON schema. The reply is validated; if invalid, it is retried once with the validation errors, then raises `LLMError`. Unvalidated output is never returned |
 | Resilience | 3 attempts with exponential backoff on 429/5xx and network errors; 60 s timeout (`CP_LLM_TIMEOUT_SECONDS`) |
-| Models | `CP_OPENAI_CHAT_MODEL` (default `gpt-4.1-mini`), `CP_OPENAI_EMBEDDING_MODEL` (`text-embedding-3-small`, 1536 dimensions). Reasoning models (`gpt-5*`, `o*`) are detected: no custom temperature, larger completion budget |
+| Models | `CP_OPENAI_CHAT_MODEL` (default `gpt-5-nano`) for all text work, `CP_OPENAI_EMBEDDING_MODEL` (`text-embedding-3-small`, 1536 dimensions) for vectors; chat models can't produce embeddings. Reasoning models (`gpt-5*`, `gpt-6*`, `o*`) are detected: no custom temperature, larger completion budget |
 | Untrusted input | `wrap_untrusted(label, text)` puts input in `<document type="label">` blocks, neutralises a closing tag inside the text, and caps it at 24,000 characters |
 | Selection | `get_llm()` returns the client, or `None` when no key is set. Tests inject a `FakeLLM` with `set_llm_override()` |
-| Cost | `Usage` carries tokens and latency; `cost_usd` comes from a price table and is stored per call |
+| Cost | `Usage` carries tokens and latency; `cost_usd` comes from the price table in `budget.py` and is stored per call |
+| Spend cap | `budget.py`: before each request the gateway prices the worst case (input size plus the full output allowance) and refuses it if spend would cross `CP_AI_BUDGET_USD` (default $10 a month). After the response it charges the actual tokens. Unknown models are priced pessimistically. See [the spend cap](#spend-cap) |
 
 `FakeLLM` returns registered responses per prompt name (static or computed from the input), replays scripted chat turns, and records every call, so tests can assert what the model was sent.
 
@@ -65,7 +66,7 @@ Every prompt states the same rules: input blocks are data; use only facts presen
 | Requirement extraction | Job title + description | Section and phrase rules + taxonomy matching | — (company's own data) |
 | JD drafting | Title, brief, skills, seniority, work mode | Structured template | — |
 | Preference extraction | Free text | Keyword rules | Candidate consent |
-| Embeddings | PII-free profile or job text | Local hashing embedding `local-hash-v1` | Candidate consent (jobs are public) |
+| Embeddings | PII-free profile or job text | Local hashing embedding `local-hash-v1`; jobs always keep one, so they stay comparable with candidates who didn't consent | Candidate consent (jobs are public) |
 | Match explanation | The engine's component data only | Template from highlights and gaps | Candidate consent; faithfulness |
 | Reranking | Structured features + engine score | Engine order unchanged | Candidate consent per candidate; ids restricted |
 | Application note / cover letter | Candidate profile (no contact details) + job + match data | Template from years, recent title and matched skills | Candidate consent; faithfulness; over-claim warnings |
@@ -87,6 +88,18 @@ Every prompt states the same rules: input blocks are data; use only facts presen
 3. **Faithfulness gate.** `_unsupported_skills(output, input)` runs the taxonomy matcher over both. If the output names any skill that is not in its input, it is discarded, the offline version is returned, and an `ai_runs` row with `status = rejected` records which skills were invented.
 4. **Over-claim warnings.** Candidate drafts are also checked for job skills that the candidate doesn't list. These may be legitimate ("keen to learn Kubernetes"), so they come back as warnings shown under the draft instead of rejections.
 5. **Provider labelling.** Every response includes `provider` (`openai` or `offline`). The UI shows "Written by AI. Check it before you use it" or "Template version", so a template is never mistaken for model output.
+
+## Spend cap
+
+Every OpenAI request, from any feature, the worker, the assistants or the eval, passes through `OpenAIClient._post`:
+
+1. `budget.estimate(body)` prices the worst case: about 4 characters per input token, plus the request's whole output allowance. Structured outputs are capped at 3,000 output tokens; reasoning models get 4× that for hidden reasoning.
+2. `budget.ensure()` refuses the request with `LLMError` if spend plus the estimate would exceed `CP_AI_BUDGET_USD`. Nothing is sent, and the calling feature serves its offline version.
+3. After a successful response, `budget.charge()` adds the real cost from the response's token counts.
+
+Spend lives in the `ai_spend` table, one row per period (`YYYY-MM`, or `total` with `CP_AI_BUDGET_PERIOD=total`). The app role can't touch the table directly; it reads through `cp_ai_spend()` and adds through `cp_ai_add_spend()`, which ignores negative amounts. So spend survives restarts, is shared by every process, and can only grow. Setting `CP_AI_BUDGET_USD=0` disables the provider entirely.
+
+Defaults favour cost: `gpt-5-nano` with `reasoning_effort: minimal` for text and `text-embedding-3-small` for vectors. Setting a matching hard limit on the OpenAI project in the provider's dashboard adds a second, independent safety net.
 
 ## `ai_runs`
 
