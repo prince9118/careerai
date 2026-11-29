@@ -68,7 +68,7 @@ export function RegisterForm() {
             className={cn(
               "flex cursor-pointer flex-col gap-1 rounded-lg border p-3 text-sm transition-colors",
               "has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
-              accountType === value ? "border-primary bg-primary/5" : "hover:bg-muted",
+              accountType === value ? "border-brand bg-brand-soft shadow-glow-sm" : "hover:bg-muted",
             )}
           >
             <input

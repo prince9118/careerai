@@ -79,7 +79,7 @@ export function CheckboxGroup<T extends string>({
               className={cn(
                 "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors",
                 "has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
-                checked ? "border-primary bg-primary/5" : "hover:bg-muted",
+                checked ? "border-brand bg-brand-soft shadow-glow-sm" : "hover:bg-muted",
               )}
             >
               <input

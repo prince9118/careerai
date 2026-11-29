@@ -92,7 +92,7 @@ export function NotificationsBell({ portal }: { portal: "candidate" | "company" 
       >
         <BellIcon className="size-4" />
         {unread > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-medium text-primary-foreground">
+          <span className="absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold text-brand-foreground ring-2 ring-background">
             {unread > 9 ? "9+" : unread}
           </span>
         )}

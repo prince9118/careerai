@@ -17,7 +17,7 @@ export function postedAgo(iso: string | null | undefined): string {
 
 export function JobCard({ job, extra }: { job: JobCardT; extra?: React.ReactNode }) {
   return (
-    <Card className="relative transition-colors hover:bg-muted/40">
+    <Card className="relative hover:-translate-y-0.5 hover:ring-brand/60">
       <CardContent className="flex gap-4">
         <div className="min-w-0 flex-1 grid gap-1.5">
           <div className="flex flex-wrap items-baseline gap-x-2">

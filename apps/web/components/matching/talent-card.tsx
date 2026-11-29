@@ -17,7 +17,7 @@ export function TalentCardView({
 }) {
   const roles = card.recent_roles.slice(0, 2);
   return (
-    <Card className="relative transition-colors hover:bg-muted/40">
+    <Card className="relative hover:-translate-y-0.5 hover:ring-brand/60">
       <CardContent className="grid gap-2">
         <div className="flex flex-wrap items-start gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted">

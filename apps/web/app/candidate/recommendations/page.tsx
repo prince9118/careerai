@@ -25,7 +25,7 @@ export default async function RecommendationsPage({ searchParams }: PageProps<"/
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Recommended for you</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Recommended for you</h1>
           <p className="text-sm text-muted-foreground">
             {rerank
               ? "Our matching engine's top picks, re-ranked by AI. Needs AI processing allowed in Settings."
@@ -55,7 +55,7 @@ export default async function RecommendationsPage({ searchParams }: PageProps<"/
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <ul className="grid content-start gap-3">
+        <ul className="stagger grid content-start gap-3">
           {recs.length === 0 && (
             <Card>
               <CardContent className="py-10 text-center text-sm text-muted-foreground">

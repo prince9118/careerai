@@ -10,7 +10,7 @@ export default async function CompanyAssistantPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Recruiting assistant</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Recruiting assistant</h1>
         <p className="text-sm text-muted-foreground">
           Ranks candidates, summarises your pipeline and drafts outreach. Contact requests and stage changes
           always need your confirmation.

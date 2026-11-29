@@ -15,7 +15,7 @@ export function StaticNavLinks({ items }: { items: NavItem[] }) {
         <Link
           key={item.href}
           href={item.href}
-          className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground"
+          className="rounded-full px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           {item.label}
         </Link>
@@ -36,8 +36,10 @@ export function NavLinks({ items }: { items: NavItem[] }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "rounded-md px-3 py-1.5 text-sm transition-colors",
-              active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+              "relative rounded-full px-3 py-1.5 text-sm transition-[color,background-color,box-shadow] duration-200",
+              active
+                ? "bg-brand font-medium text-brand-foreground shadow-glow-sm"
+                : "text-muted-foreground hover:bg-brand-soft hover:text-foreground",
             )}
           >
             {item.label}

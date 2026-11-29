@@ -71,6 +71,21 @@ AI is always something the user **asks for**: a button such as "Explain in plain
 - `usePathname()` and other dynamic reads sit inside `<Suspense>` on dynamic routes, as `cacheComponents` requires.
 - `PageProps<"/route/[id]">` types come from `next typegen`, which `npm run typecheck` runs first.
 
-## Accessibility and theming
+## Design system
 
-Semantic landmarks and headings, labelled form controls, `aria-live` regions for AI results, keyboard-reachable dialogs (Base UI), and a visible focus ring. Light and dark themes use CSS variables. The analytics chart uses one validated series colour in each theme and always has a table alternative.
+All design decisions are tokens in `app/globals.css`, so components never hard-code colours.
+
+| Element | Choice |
+|---|---|
+| Type | **Inter** (UI text) and **Bricolage Grotesque** (headings), both variable fonts self-hosted by `next/font`. Geist Mono for code |
+| Colour | Warm neutrals plus a yellow brand (`--brand`, `--brand-soft`). Yellow is used for fills, shadows, focus rings and selection, never as text on light surfaces (it fails contrast) |
+| Signature shadows | `shadow-pop`: a solid yellow offset shadow on primary buttons that grows as the button lifts. `shadow-glow` / `shadow-glow-sm`: a soft yellow glow under cards, stronger on hover |
+| Shape | 12 px base radius; cards at 16 px; pill-shaped navigation with a yellow active state |
+| Motion | `animate-fade-up` on page entry, a `stagger` utility for lists, hover lift on clickable cards, shimmer skeletons, growing progress and score bars, floating background glows on the landing and auth pages. All motion is disabled under `prefers-reduced-motion` |
+| Dark mode | Follows the operating system (`prefers-color-scheme`); `class="dark"` on `<html>` forces it. The primary colour becomes yellow, and the hero highlighter switches to yellow text with a thin stroke to keep contrast |
+
+## Accessibility
+
+Semantic landmarks and headings, labelled form controls, `aria-live` regions for AI results, keyboard-reachable dialogs (Base UI), and a visible yellow focus ring. The analytics chart uses one validated series colour in each theme and always has a table alternative.
+
+`scripts/screens.mjs` takes light and dark screenshots of the key screens against a running stack with demo data (`node scripts/screens.mjs <outDir>`), for visual review.

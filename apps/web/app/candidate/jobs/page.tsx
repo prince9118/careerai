@@ -52,7 +52,7 @@ export default async function CandidateJobsPage({ searchParams }: PageProps<"/ca
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Jobs</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Jobs</h1>
           <p className="text-sm text-muted-foreground">Browse open roles from companies on CareerPilot.</p>
         </div>
         <nav className="flex gap-1" aria-label="Job views">
@@ -84,7 +84,7 @@ export default async function CandidateJobsPage({ searchParams }: PageProps<"/ca
           </CardContent>
         </Card>
       ) : (
-        <ul className="grid gap-3">
+        <ul className="stagger grid gap-3">
           {jobs.map((job) => (
             <li key={job.id}>
               <JobCard job={job} />

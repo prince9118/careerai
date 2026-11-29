@@ -67,7 +67,7 @@ export function PrivacyCard({ privacy, consents }: { privacy: PrivacyOut; consen
                 className={cn(
                   "flex cursor-pointer flex-col gap-1 rounded-lg border p-4 text-sm transition-colors",
                   "has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
-                  visibility === value ? "border-primary bg-primary/5" : "hover:bg-muted",
+                  visibility === value ? "border-brand bg-brand-soft shadow-glow-sm" : "hover:bg-muted",
                 )}
               >
                 <input

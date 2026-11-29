@@ -88,7 +88,7 @@ export function ResumeManager({ resumes }: { resumes: ResumeOut[] }) {
             className={cn(
               "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-8 text-center text-sm transition-colors",
               "has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
-              dragging ? "border-primary bg-primary/5" : "hover:bg-muted/50",
+              dragging ? "border-brand bg-brand-soft shadow-glow-sm" : "hover:bg-muted/50",
             )}
           >
             <UploadIcon className="size-6 text-muted-foreground" />

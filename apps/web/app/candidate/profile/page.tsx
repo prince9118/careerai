@@ -25,7 +25,7 @@ export default async function ProfilePage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Your profile</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Your profile</h1>
         <p className="text-sm text-muted-foreground">
           Companies only see your full profile after you apply or accept their request.
         </p>

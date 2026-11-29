@@ -107,3 +107,43 @@ async def test_redis_rate_limiter_against_real_redis() -> None:
     assert [await rl.hit(key, 3, 60) for _ in range(3)] == [0, 0, 0]
     retry = await rl.hit(key, 3, 60)
     assert 0 < retry <= 61
+
+
+async def test_llm_gateway_fails_fast_on_exhausted_quota() -> None:
+    """A quota error is permanent: one request, no backoff retries, a clear error."""
+    import httpx
+    import pytest
+
+    from app.ai.llm import LLMError, OpenAIClient, load_prompt
+
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(
+            429, json={"error": {"type": "insufficient_quota", "code": "credit_balance_exhausted"}}
+        )
+
+    client = OpenAIClient("sk-test", transport=httpx.MockTransport(handler))
+    with pytest.raises(LLMError, match="429"):
+        await client.text(load_prompt("jd_generate"), "brief")
+    assert calls == 1
+
+
+async def test_llm_gateway_retries_transient_rate_limits(monkeypatch: object) -> None:
+    import httpx
+
+    from app.ai import llm
+
+    async def no_sleep(_: float) -> None:
+        return None
+
+    monkeypatch.setattr(llm, "_sleep", no_sleep)  # type: ignore[attr-defined]
+    replies = [
+        httpx.Response(429, json={"error": {"type": "requests", "code": "rate_limit_exceeded"}}),
+        httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}], "usage": {}}),
+    ]
+    client = llm.OpenAIClient("sk-test", transport=httpx.MockTransport(lambda r: replies.pop(0)))
+    res = await client.text(llm.load_prompt("jd_generate"), "brief")
+    assert res.value == "ok"

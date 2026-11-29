@@ -55,7 +55,7 @@ export default async function CompanyCandidatePage({
           <UserRoundIcon className="size-5 text-muted-foreground" />
         </span>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{c.title ?? "Candidate"}</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{c.title ?? "Candidate"}</h1>
           <p className="text-sm text-muted-foreground">
             {[
               c.seniority && labelOf(SENIORITY, c.seniority),

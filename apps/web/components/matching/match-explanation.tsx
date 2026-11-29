@@ -87,7 +87,7 @@ export function MatchExplanation({ match, defaultOpen = false }: { match: MatchO
                 </dt>
                 <dd className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
                   <div
-                    className="h-full rounded-full bg-primary"
+                    className="h-full origin-left animate-grow rounded-full bg-brand"
                     style={{ width: `${Math.round(value * 100)}%` }}
                   />
                 </dd>

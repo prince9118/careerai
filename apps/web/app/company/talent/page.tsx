@@ -49,7 +49,7 @@ export default async function TalentPage({ searchParams }: PageProps<"/company/t
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Talent</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Talent</h1>
         <p className="text-sm text-muted-foreground">
           Candidates who chose to be discoverable. You see an anonymous summary until a candidate applies or
           accepts your request.
@@ -64,7 +64,7 @@ export default async function TalentPage({ searchParams }: PageProps<"/company/t
         matches.length === 0 ? (
           <Empty />
         ) : (
-          <ul className="grid gap-3">
+          <ul className="stagger grid gap-3">
             {matches.map((m) => (
               <li key={m.candidate.candidate_id}>
                 <TalentCardView
@@ -85,7 +85,7 @@ export default async function TalentPage({ searchParams }: PageProps<"/company/t
       ) : cards.length === 0 ? (
         <Empty />
       ) : (
-        <ul className="grid gap-3">
+        <ul className="stagger grid gap-3">
           {cards.map((c) => (
             <li key={c.candidate_id}>
               <TalentCardView card={c} href={`/company/candidates/${c.candidate_id}${suffix}`} />

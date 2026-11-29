@@ -158,11 +158,16 @@ class OpenAIClient:
                 if attempt == 2:
                     raise LLMError(f"provider unreachable: {e.__class__.__name__}") from e
                 continue
+            kinds = _error_kinds(r) if r.status_code >= 400 else set()
+            code = next(iter(sorted(kinds)), None)
+            # Quota and auth problems are permanent: fail fast so callers fall back at once.
+            if kinds & _PERMANENT_ERRORS:
+                raise LLMError(f"provider error {r.status_code} ({code})")
             if r.status_code in (429, 500, 502, 503) and attempt < 2:
                 await _sleep(0.5 * 2**attempt)
                 continue
             if r.status_code >= 400:
-                raise LLMError(f"provider error {r.status_code}")
+                raise LLMError(f"provider error {r.status_code}" + (f" ({code})" if code else ""))
             return r.json(), int((time.perf_counter() - start) * 1000)
         raise LLMError("provider retries exhausted")  # pragma: no cover
 
@@ -264,6 +269,24 @@ class OpenAIClient:
     async def embed(self, texts: list[str]) -> list[list[float]]:
         data, _ = await self._post("/embeddings", {"model": self.embedding_model, "input": texts})
         return [d["embedding"] for d in sorted(data["data"], key=lambda d: d["index"])]
+
+
+_PERMANENT_ERRORS = {
+    "insufficient_quota",
+    "credit_balance_exhausted",
+    "invalid_api_key",
+    "account_deactivated",
+    "model_not_found",
+}
+
+
+def _error_kinds(r: httpx.Response) -> set[str]:
+    """The provider's error ``type`` and ``code`` (either may carry the useful value)."""
+    try:
+        err = r.json().get("error") or {}
+    except ValueError:
+        return set()
+    return {str(v) for v in (err.get("type"), err.get("code")) if v}
 
 
 async def _sleep(seconds: float) -> None:

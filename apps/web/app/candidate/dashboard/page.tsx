@@ -16,7 +16,7 @@ export default async function CandidateDashboard() {
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Welcome, {firstName}</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Welcome, {firstName}</h1>
         {!me.email_verified && <Badge variant="outline">Email not verified</Badge>}
         <Badge variant="secondary">
           Profile {me.candidate?.visibility === "discoverable" ? "discoverable" : "private"}

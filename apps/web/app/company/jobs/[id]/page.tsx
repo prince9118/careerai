@@ -34,7 +34,7 @@ export default async function CompanyJobPage({ params, searchParams }: PageProps
           <ArrowLeftIcon className="size-4" /> All jobs
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{job.title}</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{job.title}</h1>
           <JobStatusBadge status={job.status} />
         </div>
         <JobActions job={job} isAdmin={isAdmin} />

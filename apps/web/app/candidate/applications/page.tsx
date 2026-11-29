@@ -27,7 +27,7 @@ export default async function CandidateApplicationsPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Applications</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Applications</h1>
         <p className="text-sm text-muted-foreground">Track every application and respond to companies.</p>
       </div>
 
@@ -75,7 +75,7 @@ export default async function CandidateApplicationsPage() {
           </CardContent>
         </Card>
       ) : (
-        <ul className="grid gap-3">
+        <ul className="stagger grid gap-3">
           {apps.map((a) => {
             const closed = ["hired", "not_selected", "withdrawn"].includes(a.status);
             const reachedIdx = FLOW.indexOf(a.status);

@@ -9,7 +9,7 @@ export default function NewJobPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">New job</h1>
+        <h1 className="text-3xl font-bold tracking-tight">New job</h1>
         <p className="text-sm text-muted-foreground">
           Start with the details. You&apos;ll confirm skill requirements before publishing.
         </p>

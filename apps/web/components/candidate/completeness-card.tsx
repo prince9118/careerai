@@ -25,7 +25,10 @@ export function CompletenessCard({ profile }: { profile: ProfileOut }) {
           aria-valuemax={100}
           aria-label="Profile completeness"
         >
-          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+          <div
+            className="h-full origin-left animate-grow rounded-full bg-brand shadow-glow-sm transition-all"
+            style={{ width: `${pct}%` }}
+          />
         </div>
         {profile.completeness_missing.length > 0 && (
           <ul className="flex flex-wrap gap-2 text-sm">

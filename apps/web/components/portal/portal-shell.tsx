@@ -23,8 +23,8 @@ export function PortalShell({
 }) {
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-border/70 bg-background/75 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
           <Logo href={`/${portal}/dashboard`} />
           {/* usePathname() is request data on dynamic routes, so it needs a boundary. */}
           <Suspense fallback={<StaticNavLinks items={nav} />}>
@@ -38,9 +38,11 @@ export function PortalShell({
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
         <Suspense fallback={<PageSkeleton />}>
-          <PortalGate portal={portal}>{children}</PortalGate>
+          <div className="animate-fade-up">
+            <PortalGate portal={portal}>{children}</PortalGate>
+          </div>
         </Suspense>
       </main>
     </div>

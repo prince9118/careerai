@@ -34,7 +34,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/compan
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Hiring analytics</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Hiring analytics</h1>
         <p className="text-sm text-muted-foreground">How candidates move through your pipeline.</p>
       </div>
 

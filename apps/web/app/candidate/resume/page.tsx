@@ -18,7 +18,7 @@ export default async function ResumePage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Resume</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Resume</h1>
         <p className="text-sm text-muted-foreground">
           Upload a PDF or Word resume (up to 5 MB). We read it and suggest profile updates you can review
           before anything changes.
