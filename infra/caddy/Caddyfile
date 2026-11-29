@@ -1,3 +1,6 @@
+# Other sites hosted on this VM drop a site block here (see docs/deployment.md).
+import /etc/caddy/sites/*.caddy
+
 {$APP_DOMAIN} {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"

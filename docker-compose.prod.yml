@@ -68,7 +68,8 @@ services:
       timeout: 3s
       retries: 20
 
-  # The only service with published ports. Obtains and renews the TLS certificate itself.
+  # The only service with published ports. Obtains and renews the TLS certificates itself.
+  # It is also the edge proxy for other apps on this VM (see the `edge` network below).
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -80,10 +81,25 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Site blocks of other apps on this VM, imported by the Caddyfile.
+      - /opt/caddy-sites:/etc/caddy/sites:ro
       - caddydata:/data
       - caddyconfig:/config
     depends_on:
       web: { condition: service_healthy }
+    networks:
+      default:
+      # Other apps join `edge` so Caddy can reach them. The address is fixed because those
+      # apps list it as a trusted proxy.
+      edge:
+        ipv4_address: 172.30.0.2
+
+networks:
+  edge:
+    name: edge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   pgdata:

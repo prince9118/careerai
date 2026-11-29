@@ -119,12 +119,26 @@ docker compose -f docker-compose.prod.yml exec api python -m app.cli import-jobs
 - **Logs.** Docker rotates container logs at 5 × 20 MB per container.
 - **Reboots.** Every service has `restart: unless-stopped`, so the stack comes back by itself.
 
+### Other apps on this VM
+
+Caddy in this stack is the VM's only listener on 80 and 443, so it also fronts other apps
+hosted here (currently Kith, in `/opt/kith`). Each app:
+
+- joins the Docker network `edge` (created by this stack, subnet `172.30.0.0/24`; Caddy is
+  always `172.30.0.2`), and
+- writes its own site block to `/opt/caddy-sites/<name>.caddy` on the VM, then reloads Caddy
+  with `docker exec careerai-caddy-1 caddy reload --config /etc/caddy/Caddyfile`.
+
+The `Caddyfile` imports every `*.caddy` file in that directory. A broken site block makes the
+reload fail and leaves the running configuration in place, but it would stop Caddy from
+starting after a restart, so validate a block before leaving it there.
+
 ### Rebuilding the VM from scratch
 
 1. Create an arm64 Ubuntu 24.04 VM with Docker and the Compose plugin, open ports 22, 80 and
    443, and point the DNS record at it.
-2. Create `/opt/careerai` owned by the deploy user and write `.env` there (see the table above,
-   plus `POSTGRES_PASSWORD`, `CP_DB_OWNER_URL`, `CP_DB_APP_PASSWORD`, `CP_REDIS_URL`,
+2. Create `/opt/caddy-sites` and `/opt/careerai`, both owned by the deploy user, and write
+   `/opt/careerai/.env` (see the table above, plus `POSTGRES_PASSWORD`, `CP_DB_OWNER_URL`, `CP_DB_APP_PASSWORD`, `CP_REDIS_URL`,
    `CP_JWT_SECRET`, `CP_COOKIE_SECURE=true` and `CP_FRONTEND_URL`).
 3. Add the deploy public key to the user's `authorized_keys`, update `DEPLOY_HOST` and
    `DEPLOY_KNOWN_HOSTS`, and run the **Deploy** workflow.
