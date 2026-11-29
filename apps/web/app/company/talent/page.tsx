@@ -49,7 +49,7 @@ export default async function TalentPage({ searchParams }: PageProps<"/company/t
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Talent</h1>
+        <h1 className="text-4xl font-normal tracking-tight">Talent</h1>
         <p className="text-sm text-muted-foreground">
           Candidates who chose to be discoverable. You see an anonymous summary until a candidate applies or
           accepts your request.

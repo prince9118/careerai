@@ -33,7 +33,7 @@ export default async function CompanyJobsPage({ searchParams }: PageProps<"/comp
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Jobs</h1>
+          <h1 className="text-4xl font-normal tracking-tight">Jobs</h1>
           <p className="text-sm text-muted-foreground">Draft, publish and manage your openings.</p>
         </div>
         <Link href="/company/jobs/new" className={buttonVariants()}>

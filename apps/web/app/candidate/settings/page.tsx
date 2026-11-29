@@ -23,7 +23,7 @@ export default async function CandidateSettingsPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+        <h1 className="text-4xl font-normal tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">Control who can find you and how your data is used.</p>
       </div>
       <PrivacyCard privacy={privacy.data} consents={consents.data ?? []} />

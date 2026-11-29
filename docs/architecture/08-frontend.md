@@ -73,19 +73,21 @@ AI is always something the user **asks for**: a button such as "Explain in plain
 
 ## Design system
 
-All design decisions are tokens in `app/globals.css`, so components never hard-code colours.
+An editorial, warm look: calm surfaces, a serif voice for headings, and one amber accent. All design decisions are tokens in `app/globals.css`, so components never hard-code colours.
 
 | Element | Choice |
 |---|---|
-| Type | **Inter** (UI text) and **Bricolage Grotesque** (headings), both variable fonts self-hosted by `next/font`. Geist Mono for code |
-| Colour | Warm neutrals plus a yellow brand (`--brand`, `--brand-soft`). Yellow is used for fills, shadows, focus rings and selection, never as text on light surfaces (it fails contrast) |
-| Signature shadows | `shadow-pop`: a solid yellow offset shadow on primary buttons that grows as the button lifts. `shadow-glow` / `shadow-glow-sm`: a soft yellow glow under cards, stronger on hover |
-| Shape | 12 px base radius; cards at 16 px; pill-shaped navigation with a yellow active state |
-| Motion | `animate-fade-up` on page entry, a `stagger` utility for lists, hover lift on clickable cards, shimmer skeletons, growing progress and score bars, floating background glows on the landing and auth pages. All motion is disabled under `prefers-reduced-motion` |
-| Dark mode | Follows the operating system (`prefers-color-scheme`); `class="dark"` on `<html>` forces it. The primary colour becomes yellow, and the hero highlighter switches to yellow text with a thin stroke to keep contrast |
+| Type | **Newsreader** (an editorial serif with true italics) for headings and **Geist** for UI text, both variable fonts self-hosted by `next/font`. Geist Mono for code. An `<em>` inside a heading renders as an amber italic ("Matched *both* ways") |
+| Colour | Warm cream page (`--background`), lighter cream cards, ink-brown text and primary buttons, and an amber brand (`--brand`, `--brand-soft`). Amber is a fill, glow and focus colour; accent text uses `--brand-ink`, which passes contrast |
+| Shadows | `shadow-glow-sm` / `shadow-glow`: a soft amber glow under cards and primary buttons, slightly stronger on hover |
+| Shape and rhythm | 12 px base radius, 16 px cards, hairline dividers between rows, generous whitespace, pill navigation with a quiet card-coloured active state |
+| Motion | `animate-fade-up` on page entry, a `stagger` utility for lists, a small hover lift on buttons and clickable cards, shimmer skeletons, growing progress and score bars, slow floating glows on the landing and auth pages. All motion is disabled under `prefers-reduced-motion` |
+| Dark mode | Follows the operating system (`prefers-color-scheme`); `class="dark"` on `<html>` forces it. Surfaces become warm charcoal, primary buttons turn cream, and the amber stays |
+
+The landing page follows the same language: a left-aligned hero beside a product vignette (a live-looking match card and an assistant note over a warm glow), numbered "how it works" steps, divider-row principles, an FAQ accordion and a closing call to action.
 
 ## Accessibility
 
-Semantic landmarks and headings, labelled form controls, `aria-live` regions for AI results, keyboard-reachable dialogs (Base UI), and a visible yellow focus ring. The analytics chart uses one validated series colour in each theme and always has a table alternative.
+Semantic landmarks and headings, labelled form controls, `aria-live` regions for AI results, keyboard-reachable dialogs (Base UI), and a visible amber focus ring. The analytics chart uses one validated series colour in each theme and always has a table alternative.
 
 `scripts/screens.mjs` takes light and dark screenshots of the key screens against a running stack with demo data (`node scripts/screens.mjs <outDir>`), for visual review.

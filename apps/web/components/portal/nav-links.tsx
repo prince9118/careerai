@@ -38,8 +38,8 @@ export function NavLinks({ items }: { items: NavItem[] }) {
             className={cn(
               "relative rounded-full px-3 py-1.5 text-sm transition-[color,background-color,box-shadow] duration-200",
               active
-                ? "bg-brand font-medium text-brand-foreground shadow-glow-sm"
-                : "text-muted-foreground hover:bg-brand-soft hover:text-foreground",
+                ? "bg-card font-medium text-foreground shadow-glow-sm ring-1 ring-border"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {item.label}

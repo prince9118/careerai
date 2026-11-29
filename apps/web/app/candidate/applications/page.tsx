@@ -27,7 +27,7 @@ export default async function CandidateApplicationsPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Applications</h1>
+        <h1 className="text-4xl font-normal tracking-tight">Applications</h1>
         <p className="text-sm text-muted-foreground">Track every application and respond to companies.</p>
       </div>
 

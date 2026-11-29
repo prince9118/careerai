@@ -62,7 +62,7 @@ export default async function CompanyApplicationPage({ params }: PageProps<"/com
       </Link>
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-3xl font-bold tracking-tight">{app.candidate.full_name}</h1>
+          <h1 className="text-4xl font-normal tracking-tight">{app.candidate.full_name}</h1>
           <p className="text-sm text-muted-foreground">
             Applied for{" "}
             <Link href={`/company/jobs/${app.job_id}`} className="underline-offset-4 hover:underline">

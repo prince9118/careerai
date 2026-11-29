@@ -4,8 +4,8 @@ import { linkFromEmail, login, logout, register, uniqueEmail } from "./helpers";
 
 test("landing page is public", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("matched both ways");
-  await page.getByRole("link", { name: "I'm hiring" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/matched both ways/i);
+  await page.getByRole("link", { name: "I'm hiring" }).first().click();
   await expect(page).toHaveURL(/\/register\?type=company/);
   await expect(page.getByLabel("Work email")).toBeVisible();
 });

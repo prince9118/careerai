@@ -7,11 +7,11 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // Signature: a solid yellow offset shadow that grows as the button lifts.
+        // Ink button that lifts on a warm amber glow.
         default:
-          "border-transparent bg-primary text-primary-foreground shadow-pop hover:-translate-y-0.5 hover:shadow-pop-lg active:translate-y-0 active:shadow-none dark:shadow-[3px_3px_0_0_var(--foreground)] dark:hover:shadow-[5px_5px_0_0_var(--foreground)]",
+          "border-transparent bg-primary text-primary-foreground shadow-glow-sm hover:-translate-y-px hover:shadow-[0_10px_28px_-10px_var(--glow-strong)] active:translate-y-0",
         outline:
-          "border-border bg-background hover:border-brand hover:bg-brand-soft hover:text-foreground hover:shadow-glow-sm aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+          "border-border bg-card hover:border-brand/70 hover:bg-brand-soft hover:text-foreground hover:shadow-glow-sm aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:
           "border-transparent bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
