@@ -29,7 +29,17 @@ flowchart LR
 
 Hot-reload development runs only the data services in Compose (`postgres redis mailpit`), with `uvicorn --reload` and `npm run dev` on the host.
 
-## Production: Render
+## Production: Azure VM
+
+Production is one arm64 Azure VM running `docker-compose.prod.yml`: Caddy (TLS) in front of
+`web`, `api`, `worker`, `postgres` and `redis`. Only Caddy publishes ports. Images are built by
+GitHub Actions and pulled from GHCR; settings live in a `.env` file on the VM. The full runbook
+is in [deployment.md](../deployment.md).
+
+Differences from the Render setup below: background tasks use the `celery` backend with a real
+worker, and email uses the `console` backend until a Resend key is added.
+
+## Alternative: Render
 
 `render.yaml` is a Render Blueprint with four resources:
 
@@ -69,13 +79,16 @@ flowchart LR
     BE[backend<br/>ruff · ruff format --check · mypy · pytest · alembic check] --> E2E
     WEB[web<br/>eslint · prettier --check · tsc · next build] --> E2E
     E2E[e2e<br/>compose up web + worker + mailpit · Playwright · traces on failure]
+    E2E -- "main only" --> DEP[Deploy workflow<br/>build images · roll out · smoke test]
 ```
 
 | Job | Runs |
 |---|---|
 | `backend` | Postgres + pgvector and Redis service containers; `uv sync --frozen`; ruff (lint and format); mypy; pytest; `alembic upgrade head && alembic check` (models and migrations must match) |
 | `web` | `npm ci`; eslint; prettier check; `next typegen && tsc`; `next build` |
-| `e2e` | Needs both. Builds and starts the Compose stack (`web`, `worker`, `mailpit` and their dependencies), runs Playwright on Chromium, and uploads traces and stack logs on failure |
+| `e2e` | Needs both. Validates the production Compose file, deploy scripts and Caddyfile. Builds and starts the Compose stack (`web`, `worker`, `mailpit` and their dependencies), runs Playwright on Chromium, and uploads traces and stack logs on failure |
+
+When CI succeeds on a push to `main`, `.github/workflows/deploy.yml` builds the images, rolls them out to the VM and smoke-tests the site (see [deployment.md](../deployment.md)).
 
 Actions are pinned to major versions (`actions/checkout@v7`, `actions/setup-node@v7`, `astral-sh/setup-uv@v10.4.0`, `actions/upload-artifact@v7`).
 

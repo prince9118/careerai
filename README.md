@@ -130,7 +130,7 @@ Latest offline evaluation results ([full report](eval/reports/latest.md)):
 | Ranking, candidate → job (NDCG@10) | 0.91 for the engine vs 0.96 for keyword overlap: the open tuning target |
 | Explanation faithfulness | 100% of 1,800 explanations name only real skills |
 
-CI runs lint, types, tests, a migration-drift check, the frontend build and the E2E suite on every push.
+CI runs lint, types, tests, a migration-drift check, the frontend build and the E2E suite on every push. When it passes on `main`, the Deploy workflow builds the images and rolls them out to production.
 
 ## Project structure
 
@@ -148,7 +148,7 @@ eval/reports/    latest evaluation report
 
 All planned features are built and tested. Still to do:
 
-- **Production deploy** on Render (the blueprint is in [`render.yaml`](render.yaml); see [deployment](docs/deployment.md)).
+- **Production deploy** on an Azure VM at https://careerai.princechaudhary.xyz, shipped from `main` by GitHub Actions (see [deployment](docs/deployment.md)). A Render blueprint is kept in [`render.yaml`](render.yaml).
 - **Mobile navigation** for the portals (the top menu is hidden on narrow screens).
 - A **live-model evaluation** run, and tuning candidate → job ranking.
 - A pre-launch security review of rate limiting behind the hosting proxy.
@@ -159,5 +159,5 @@ All planned features are built and tested. Still to do:
 - [Data model and ER diagram](docs/data-model.md)
 - [Permissions, tenancy and privacy](docs/permissions.md)
 - [API contracts](docs/api-contracts.md)
-- [Deployment (Render)](docs/deployment.md)
+- [Deployment](docs/deployment.md)
 - [Milestones and decisions](docs/README.md)

@@ -41,7 +41,8 @@ class Client:
     def __init__(self, app: Any) -> None:
         self.c = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
-            base_url="http://seed",
+            # Secure cookies (CP_COOKIE_SECURE=true in prod) are only sent back over https.
+            base_url="https://seed" if settings.cookie_secure else "http://seed",
             event_hooks={"request": [_csrf]},
             timeout=60,
         )
