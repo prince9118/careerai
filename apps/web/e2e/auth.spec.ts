@@ -21,8 +21,8 @@ test("candidate registers, verifies email, stays inside the candidate portal, lo
   const email = uniqueEmail("cand");
   await register(page, { type: "candidate", name: "Casey Candidate", email });
   await expect(page).toHaveURL(/\/candidate\/dashboard/);
-  await expect(page.getByRole("heading", { name: "Welcome, Casey" })).toBeVisible();
-  await expect(page.getByText("Email not verified")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Good to see you, Casey." })).toBeVisible();
+  await expect(page.getByText("Verify your email")).toBeVisible();
 
   // The company portal is off-limits for candidates.
   await page.goto("/company/dashboard");
@@ -33,7 +33,7 @@ test("candidate registers, verifies email, stays inside the candidate portal, lo
   await page.goto(link);
   await expect(page.getByText("Your email address is verified")).toBeVisible();
   await page.goto("/candidate/dashboard");
-  await expect(page.getByText("Email not verified")).toHaveCount(0);
+  await expect(page.getByText("Verify your email")).toHaveCount(0);
 
   await logout(page);
   await page.goto("/candidate/dashboard");
@@ -59,7 +59,7 @@ test("expired access token is renewed transparently by the proxy", async ({ page
   // Simulate the 15-minute access cookie expiring.
   await context.clearCookies({ name: "cp_access" });
   await page.goto("/candidate/dashboard");
-  await expect(page.getByRole("heading", { name: "Welcome, Riley" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Good to see you, Riley." })).toBeVisible();
 
   const cookies = await context.cookies();
   expect(cookies.find((c) => c.name === "cp_access")).toBeTruthy();

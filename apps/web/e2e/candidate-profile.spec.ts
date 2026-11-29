@@ -16,7 +16,7 @@ function samplePdf(): string {
 test("candidate builds a profile, uploads a resume and becomes discoverable", async ({ page }) => {
   await register(page, { type: "candidate", name: "Jordan Lee", email: uniqueEmail("profile") });
   await expect(page).toHaveURL(/\/candidate\/dashboard/);
-  await expect(page.getByText("Profile strength: 0%")).toBeVisible();
+  await expect(page.getByText("Finish your profile (0%)")).toBeVisible();
 
   // --- Basics
   await page.getByRole("link", { name: "Profile", exact: true }).click();
@@ -81,5 +81,6 @@ test("candidate builds a profile, uploads a resume and becomes discoverable", as
   await expect(page.getByText(/^Granted/).first()).toBeVisible();
 
   await page.getByRole("link", { name: "Dashboard" }).click();
-  await expect(page.getByText("Profile strength: 95%")).toBeVisible();
+  await expect(page.getByText("Finish your profile (95%)")).toBeVisible();
+  await expect(page.getByText("Your profile is private")).toHaveCount(0);
 });

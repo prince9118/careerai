@@ -39,6 +39,10 @@ The API is the security boundary. These layers only route people to the right pl
 
 Both portals share `PortalShell`: a quiet sidebar on the page tone (logo, icon navigation with a white active pill, and a user card holding the account menu and theme toggle), beside the work in a lighter, rounded panel. The panel's top bar carries a context chip (the candidate's search or the company), notifications and one primary action ("Browse jobs" or "Post a job"). Below `lg` the sidebar folds into a menu button in the top bar, so navigation works on phones.
 
+**Dashboards** follow one pattern in both portals: a one-line status, then a **Needs you** list of the things to act on, then context.
+- **Candidates:** the list holds upcoming interviews, email verification, a missing resume, unfinished profile items and a private profile. Context is the top three picks with their match, applications by status, and saved jobs.
+- **Recruiters:** the list holds new applications to review, upcoming interviews, drafts to publish and inviting the team. Context is the pipeline by stage and open jobs with applicant counts.
+
 ## Data fetching
 
 - **Server Components** fetch through `serverApi()` (`lib/api/server.ts`). It forwards the visitor's cookies, and also echoes the CSRF cookie as `X-CSRF-Token`, because some reads are POSTs (talent search).
