@@ -1,5 +1,10 @@
 # CareerPilot
 
+[![CI](https://github.com/prince9118/careerai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/prince9118/careerai/actions/workflows/ci.yml)
+[![Deploy](https://github.com/prince9118/careerai/actions/workflows/deploy.yml/badge.svg)](https://github.com/prince9118/careerai/actions/workflows/deploy.yml)
+
+**Live: [careerai.princechaudhary.xyz](https://careerai.princechaudhary.xyz)** · [API docs](https://careerai.princechaudhary.xyz/api/v1/docs) · [try the demo accounts](#live-demo)
+
 **A two-sided AI recruitment platform with explainable matching in both directions.** Candidates get roles that fit what they want next; companies get candidates who fit the role. Every match says why.
 
 One FastAPI backend serves two portals: one for candidates and one for companies. They share a single matching engine, PostgreSQL Row-Level Security for tenant isolation, and an AI layer that drafts, explains and assists but never decides on its own.
@@ -11,6 +16,19 @@ One FastAPI backend serves two portals: one for candidates and one for companies
 | Data | PostgreSQL 16 + pgvector (HNSW), Redis |
 | AI | OpenAI (`gpt-5-nano`, `text-embedding-3-small`) behind one gateway, with an offline version of every feature |
 | Quality | 386 backend tests, 13 Playwright journeys, an evaluation harness, CI on every push |
+| Hosting | One Azure VM running Docker Compose behind Caddy (automatic HTTPS), deployed from `main` by GitHub Actions |
+
+## Live demo
+
+The production site is **https://careerai.princechaudhary.xyz**. Sign in with a demo account (password `CareerPilot-demo-2026`) or register your own:
+
+| Role | Email | Starts at |
+|---|---|---|
+| Candidate | candidate@demo.careerpilot.dev | Recommendations, job search, applications, career assistant |
+| Company admin | admin@demo.careerpilot.dev | Jobs, talent search, pipeline, analytics, team and audit log |
+| Recruiter | recruiter@demo.careerpilot.dev | The same company, with recruiter permissions |
+
+The demo data is synthetic and shared by everyone who uses these accounts. On the live site the AI features currently run their offline versions, and email (verification, password reset, invitations) is not delivered yet.
 
 ## Highlights
 
@@ -141,14 +159,21 @@ backend/app/     core/ (config, db + RLS, auth, rate limits, tasks) · modules/ 
                  ai/ (gateway, prompts, budget, offline versions) · eval/
 backend/alembic/ migrations 0001–0010, including RLS policies and SECURITY DEFINER functions
 docs/            architecture/ plus data model, permissions, API contracts, deployment
+infra/           caddy/ (TLS reverse proxy) · deploy/ (rollout and backup scripts) · postgres/ (local init)
+.github/         workflows/ci.yml (lint, types, tests, E2E) · workflows/deploy.yml (build, roll out, smoke test)
+docker-compose.yml        local stack     docker-compose.prod.yml   production stack
 eval/reports/    latest evaluation report
 ```
 
 ## Status and next steps
 
-All planned features are built and tested. Still to do:
+All planned features are built and tested, and the app is **live at https://careerai.princechaudhary.xyz** on an Azure VM. Every push to `main` that passes CI is built, rolled out and smoke-tested by GitHub Actions, with automatic rollback if the new release is unhealthy (see [deployment](docs/deployment.md)). A Render blueprint is kept in [`render.yaml`](render.yaml) as an alternative.
 
-- **Production deploy** on an Azure VM at https://careerai.princechaudhary.xyz, shipped from `main` by GitHub Actions (see [deployment](docs/deployment.md)). A Render blueprint is kept in [`render.yaml`](render.yaml).
+Still to do:
+
+- **Real email** in production (a Resend key and a verified sender domain); until then emails are only logged.
+- **An OpenAI key** in production, so the live site uses the provider-backed AI paths instead of the offline ones.
+- **Off-server backups**: the nightly database dump is kept on the VM only.
 - **Mobile navigation** for the portals (the top menu is hidden on narrow screens).
 - A **live-model evaluation** run, and tuning candidate → job ranking.
 - A pre-launch security review of rate limiting behind the hosting proxy.
