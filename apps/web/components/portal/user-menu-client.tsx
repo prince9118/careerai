@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOutIcon } from "lucide-react";
+import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -24,7 +24,17 @@ function initials(name: string): string {
     .join("");
 }
 
-export function UserMenuClient({ name, email, subtitle }: { name: string; email: string; subtitle: string }) {
+export function UserMenuClient({
+  name,
+  email,
+  subtitle,
+  settingsHref,
+}: {
+  name: string;
+  email: string;
+  subtitle: string;
+  settingsHref: string;
+}) {
   const router = useRouter();
 
   async function logout() {
@@ -37,21 +47,31 @@ export function UserMenuClient({ name, email, subtitle }: { name: string; email:
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account menu"
-        className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 text-left outline-none transition-colors hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <Avatar>
-          <AvatarFallback>{initials(name)}</AvatarFallback>
+        <Avatar className="size-8">
+          <AvatarFallback className="bg-brand-soft text-xs font-medium text-brand-ink">
+            {initials(name)}
+          </AvatarFallback>
         </Avatar>
+        <span className="grid min-w-0 flex-1 leading-tight">
+          <span className="truncate text-sm font-medium">{name}</span>
+          <span className="truncate text-xs text-muted-foreground capitalize">{subtitle}</span>
+        </span>
+        <ChevronsUpDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent align="start" side="top" className="w-60">
         <DropdownMenuGroup>
           <DropdownMenuLabel>
             <div className="font-medium text-foreground">{name}</div>
             <div className="truncate text-xs font-normal">{email}</div>
-            <div className="truncate text-xs font-normal capitalize">{subtitle}</div>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => router.push(settingsHref)}>
+          <SettingsIcon />
+          Settings
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={logout}>
           <LogOutIcon />
           Log out

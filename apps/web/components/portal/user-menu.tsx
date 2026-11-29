@@ -10,6 +10,7 @@ export async function UserMenu() {
       name={me.full_name}
       email={me.email}
       subtitle={me.company ? `${me.company.name} · ${me.company.role}` : "Candidate"}
+      settingsHref={me.company ? "/company/settings" : "/candidate/settings"}
     />
   );
 }

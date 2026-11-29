@@ -29,7 +29,7 @@ from app.modules.skills.models import Skill
 def provider_model() -> str | None:
     """The provider's embedding model when one is configured, else None.
     (The test FakeLLM embeds locally, so it counts as no provider here.)"""
-    llm = get_llm()
+    llm = get_llm("embed")
     if llm is None or llm.provider == "fake":
         return None
     return settings.openai_embedding_model
@@ -40,7 +40,7 @@ def active_model(allow_provider: bool = True) -> str:
 
 
 async def _provider_vectors(db: AsyncSession, texts: list[str]) -> list[list[float]] | None:
-    llm = get_llm()
+    llm = get_llm("embed")
     if llm is None:
         return None
     try:

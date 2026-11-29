@@ -30,7 +30,7 @@ flowchart LR
 | Resilience | 3 attempts with exponential backoff on 429/5xx and network errors; 60 s timeout (`CP_LLM_TIMEOUT_SECONDS`) |
 | Models | `CP_OPENAI_CHAT_MODEL` (default `gpt-5-nano`) for all text work, `CP_OPENAI_EMBEDDING_MODEL` (`text-embedding-3-small`, 1536 dimensions) for vectors; chat models can't produce embeddings. Reasoning models (`gpt-5*`, `gpt-6*`, `o*`) are detected: no custom temperature, larger completion budget |
 | Untrusted input | `wrap_untrusted(label, text)` puts input in `<document type="label">` blocks, neutralises a closing tag inside the text, and caps it at 24,000 characters |
-| Selection | `get_llm()` returns the client, or `None` when no key is set. Tests inject a `FakeLLM` with `set_llm_override()` |
+| Selection | `get_llm(task)` returns the client only if a key is set **and** the task is in `CP_AI_ALLOWED_TASKS` (default `resume_parse,jd_extract,jd_generate`); otherwise `None`, and the feature runs its offline version. Tests inject a `FakeLLM` with `set_llm_override()` and allow every task |
 | Cost | `Usage` carries tokens and latency; `cost_usd` comes from the price table in `budget.py` and is stored per call |
 | Spend cap | `budget.py`: before each request the gateway prices the worst case (input size plus the full output allowance) and refuses it if spend would cross `CP_AI_BUDGET_USD` (default $10 a month). After the response it charges the actual tokens. Unknown models are priced pessimistically. See [the spend cap](#spend-cap) |
 

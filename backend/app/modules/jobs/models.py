@@ -59,6 +59,9 @@ class Job(UUIDPk, Timestamps, Base):
     published_at: Mapped[datetime | None]
     closed_at: Mapped[datetime | None]
     archived_at: Mapped[datetime | None]
+    # Set for jobs imported from a company's public careers page; candidates apply there.
+    source: Mapped[str | None] = mapped_column(String(40))
+    source_url: Mapped[str | None] = mapped_column(String(1000))
 
 
 class JobSkill(Base):

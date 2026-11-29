@@ -1,5 +1,6 @@
 "use client";
 
+import { ExternalLinkIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -19,12 +20,14 @@ export function ApplyPanel({
   jobId,
   companyName,
   appliedStatus,
+  externalUrl,
   resumes,
   gated,
 }: {
   jobId: string;
   companyName: string;
   appliedStatus: string | null;
+  externalUrl?: string | null;
   resumes: ResumeOpt[];
   gated: boolean;
 }) {
@@ -43,6 +46,31 @@ export function ApplyPanel({
       setLetter(d.text);
       setNoteInfo({ provider: d.provider, warnings: d.warnings ?? [] });
     }
+  }
+
+  if (externalUrl) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Apply</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 text-sm">
+          <a
+            href={externalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ className: "w-full" })}
+          >
+            Apply on {companyName}&apos;s site
+            <ExternalLinkIcon />
+          </a>
+          <p className="text-xs text-muted-foreground">
+            Listed from {companyName}&apos;s public careers page. You apply there; your CareerPilot profile is
+            not shared.
+          </p>
+        </CardContent>
+      </Card>
+    );
   }
 
   if (appliedStatus) {

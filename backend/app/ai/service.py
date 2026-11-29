@@ -130,7 +130,7 @@ async def parse_resume_text(
     db: AsyncSession, text: str, *, allow_llm: bool, user_id: uuid.UUID, resume_id: uuid.UUID
 ) -> tuple[ParsedResume, str]:
     record: dict[str, Any] = {"subject": ("resume", resume_id), "user_id": user_id, "text": text}
-    llm = get_llm() if allow_llm else None
+    llm = get_llm("resume_parse") if allow_llm else None
     parsed: ParsedResume | None = None
     provider = "offline"
     if llm is not None:
@@ -188,7 +188,7 @@ async def extract_requirements(
         "company_id": company_id,
         "text": text,
     }
-    llm = get_llm()
+    llm = get_llm("jd_extract")
     proposal: JobRequirementsProposal | None = None
     provider = "offline"
     if llm is not None:
@@ -244,7 +244,7 @@ async def generate_description(
         + wrap_untrusted("recruiter_brief", brief)
     )
     record: dict[str, Any] = {"user_id": user_id, "company_id": company_id, "text": facts}
-    llm = get_llm()
+    llm = get_llm("jd_generate")
     if llm is not None:
         res = await _try_llm(
             db, llm, "jd_generate", llm.text(load_prompt("jd_generate"), facts), **record
@@ -270,7 +270,7 @@ async def extract_preferences(
     db: AsyncSession, text: str, *, allow_llm: bool, user_id: uuid.UUID
 ) -> tuple[PreferencePatch, str]:
     record: dict[str, Any] = {"user_id": user_id, "text": text}
-    llm = get_llm() if allow_llm else None
+    llm = get_llm("preference_extract") if allow_llm else None
     if llm is not None:
         res = await _try_llm(
             db,

@@ -35,6 +35,10 @@ The API is the security boundary. These layers only route people to the right pl
 | | `/candidate/assistant` | `/company/assistant` |
 | | `/candidate/settings` | `/company/profile`, `/company/settings` |
 
+## App shell
+
+Both portals share `PortalShell`: a quiet sidebar on the page tone (logo, icon navigation with a white active pill, and a user card holding the account menu and theme toggle), beside the work in a lighter, rounded panel. The panel's top bar carries a context chip (the candidate's search or the company), notifications and one primary action ("Browse jobs" or "Post a job"). Below `lg` the sidebar folds into a menu button in the top bar, so navigation works on phones.
+
 ## Data fetching
 
 - **Server Components** fetch through `serverApi()` (`lib/api/server.ts`). It forwards the visitor's cookies, and also echoes the CSRF cookie as `X-CSRF-Token`, because some reads are POSTs (talent search).
@@ -82,7 +86,7 @@ An editorial, warm look: calm surfaces, a serif voice for headings, and one ambe
 | Elevation | Declared once: cards use a hairline border only (no border-plus-shadow "ghost card"); primary buttons carry a soft, offset amber shadow |
 | Shape and rhythm | 12 px base radius, 16 px cards, hairline dividers between rows, generous whitespace, pill navigation with a quiet card-coloured active state |
 | Motion | One authored moment per page: the landing diagram draws in, and app pages fade up once on entry. Beyond that, only a small hover lift on buttons and clickable cards, shimmer skeletons and growing progress bars. All motion is disabled under `prefers-reduced-motion` |
-| Dark mode | Follows the operating system (`prefers-color-scheme`); `class="dark"` on `<html>` forces it. Surfaces become warm charcoal, primary buttons turn cream, and the amber stays |
+| Dark mode | **Light by default.** A sun/moon toggle (sidebar, landing and auth pages) switches to dark and remembers the choice in `localStorage`; a tiny inline script restores it before first paint, so there is no flash. Surfaces become warm charcoal and the amber stays |
 
 The landing page follows the same language. A clean split hero puts a one-line serif headline, a short paragraph and one primary action beside an exact diagram of the product's mechanism: a profile's skills and a role's requirements, with matched pairs drawing in, the gap marked and the verdict in words. It's pure geometry, labelled as an illustrative example, and it's the page's one motion moment. Below come a three-step sequence on hairline rules, divider-row principles, an FAQ accordion and a closing call to action. There are no section numbers, eyebrow labels, card grids or decorative illustration.
 

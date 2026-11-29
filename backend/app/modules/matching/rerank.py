@@ -118,7 +118,7 @@ async def rerank(
 ) -> tuple[list[tuple[uuid.UUID, Match]], bool]:
     """``options``: (id, engine match, facts, may_send) in engine order.
     Returns the re-sorted list and whether a model judgement was applied."""
-    llm = llm or get_llm()
+    llm = llm or get_llm("rerank")
     unchanged = [(i, m) for i, m, _, _ in options]
     head, tail = options[:RERANK_N], options[RERANK_N:]
     sendable = [(i, m, f) for i, m, f, ok in head if ok]

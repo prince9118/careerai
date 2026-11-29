@@ -5,6 +5,7 @@
     python -m app.cli seed-demo      # idempotent demo companies, jobs and candidates
     python -m app.cli reembed        # refresh every candidate and job embedding
     python -m app.cli ai-spend       # provider spend against the budget
+    python -m app.cli import-jobs --limit N   # one-time import from public careers pages
 
 Run as the database owner (CP_MIGRATION_DATABASE_URL / CP_DB_OWNER_URL) before migrations.
 """
@@ -126,12 +127,40 @@ def ai_spend() -> int:
     return 0
 
 
+def import_jobs() -> int:
+    """One-time import of real openings (see app/modules/jobs/importer.py). Refuses to run
+    again after a successful import unless --force is given."""
+    import asyncio
+
+    from app.core.tasks import run_task
+    from app.modules.jobs.importer import run_import
+    from app.modules.matching import embedding  # noqa: F401  (registers the tasks)
+
+    args = sys.argv[2:]
+    limit = 100
+    if "--limit" in args:
+        limit = max(1, min(1000, int(args[args.index("--limit") + 1])))
+    result = run_import(limit, force="--force" in args)
+    if result.skipped_existing:
+        print("import-jobs: already imported; the feature is off. Pass --force to run again.")
+        return 0
+
+    async def embed_all() -> None:
+        for job_id, company_id in result.jobs:
+            await run_task("embed_job", job_id=job_id, company_id=company_id)
+
+    asyncio.run(embed_all())
+    print(f"import-jobs: imported {len(result.jobs)} jobs from {result.companies} companies")
+    return 0
+
+
 COMMANDS = {
     "bootstrap-db": bootstrap_db,
     "seed-skills": seed_skills,
     "seed-demo": seed_demo,
     "reembed": reembed,
     "ai-spend": ai_spend,
+    "import-jobs": import_jobs,
 }
 
 

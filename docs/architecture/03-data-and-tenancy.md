@@ -92,6 +92,8 @@ Alembic, one file per milestone. Every migration grants privileges to the role f
 | 0007 | Conversations, messages, memories, pending actions (owner-only) |
 | 0008 | `cp_candidate_ai_ok` for consent-aware company AI features |
 | 0009 | `job_embeddings` keyed by `(job_id, kind, model)`, so each job can hold a local and a provider vector |
+| 0010 | `ai_spend` and its two functions: the provider spend cap |
+| 0011 | `jobs.source` and `jobs.source_url` for openings imported from public careers pages |
 
 CI checks that the models and migrations match (`alembic check`).
 

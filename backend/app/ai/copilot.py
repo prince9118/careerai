@@ -98,7 +98,7 @@ async def _generate(
     max_tokens: int = 900,
 ) -> tuple[Any, str] | None:
     """Provider attempt + faithfulness gate. None means: use the offline version."""
-    llm = get_llm() if allow_llm else None
+    llm = get_llm(task) if allow_llm else None
     if llm is None:
         return None
     call = (

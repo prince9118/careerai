@@ -121,6 +121,9 @@ class JobCard(BaseModel):
     skills: list[str]
     published_at: datetime | None
     saved: bool = False
+    # External listing: where it came from and the page to apply on.
+    source: str | None = None
+    source_url: str | None = None
 
 
 class JobDetail(JobCard):

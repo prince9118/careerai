@@ -1,4 +1,5 @@
 import { Logo } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
@@ -8,6 +9,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
         <div className="absolute right-[-8rem] bottom-[-10rem] size-[28rem] animate-float rounded-full bg-brand/20 blur-3xl [animation-delay:-4s]" />
         <div className="absolute inset-0 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px] opacity-60 [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)]" />
       </div>
+      <ThemeToggle className="absolute top-4 right-4" />
       <Logo className="mb-8 animate-fade-in text-lg" />
       <div className="w-full max-w-md animate-fade-up">{children}</div>
     </div>

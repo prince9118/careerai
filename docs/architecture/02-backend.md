@@ -135,6 +135,8 @@ Some tables are insert-only for the app role: `audit_logs`, `notifications` (for
 | `bootstrap-db` | With the owner connection, creates or re-passwords the `careerpilot_app` login role (`NOSUPERUSER NOBYPASSRLS`) |
 | `seed-skills` | Upserts the curated skill taxonomy |
 | `seed-demo [--reset]` | Creates the demo company, recruiter, jobs, candidates and applications **through the public API**, so seeding exercises the same permission and RLS paths |
+| `import-jobs --limit N` | One-time import of real openings from public careers pages (Greenhouse board API); refuses to run again unless `--force` |
+| `ai-spend` | Provider spend against the budget |
 | `reembed` | Runs the embed tasks for every candidate and job: upgrades fallback vectors once a provider works, and adds missing spaces. Unchanged, up-to-date vectors are skipped |
 
 `start.sh` (container entrypoint) runs `bootstrap-db`, `alembic upgrade head`, `seed-skills`, optionally `seed-demo` (`CP_SEED_DEMO=true`), then uvicorn.

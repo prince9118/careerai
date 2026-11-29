@@ -107,6 +107,14 @@ cd backend && uv sync && uv run alembic upgrade head && uv run uvicorn app.main:
 cd apps/web && npm install && npm run dev
 ```
 
+## Real job listings (one-time import)
+
+```bash
+docker compose exec api python -m app.cli import-jobs --limit 120
+```
+
+Imports real openings once from companies' public careers pages, through Greenhouse's public Job Board API (Stripe, Databricks, Airbnb, GitLab, Figma and others). Each listing links back to the company's own posting, candidates apply there, and the page names the source. Requirements are extracted offline and embeddings are local, so the import costs nothing. Afterwards the command refuses to run again (`--force` to override), so the feature is off.
+
 ## AI features and costs
 
 Every AI feature works without a key, using its deterministic offline version. To use OpenAI, put the key in a `.env` file at the repo root. It is gitignored; never put keys in `.env.example`.
@@ -118,20 +126,21 @@ docker compose up -d api worker
 
 | Setting | Default | Purpose |
 |---|---|---|
-| `CP_OPENAI_CHAT_MODEL` | `gpt-5-nano` | All text work: parsing, drafting, explanations, reranking, assistants |
+| `CP_AI_ALLOWED_TASKS` | `resume_parse,jd_extract,jd_generate` | The only tasks that use the key: reading a resume, and reading or drafting a job description. Everything else runs offline. `*` allows all |
+| `CP_OPENAI_CHAT_MODEL` | `gpt-5-nano` | Text model for the allowed tasks |
 | `CP_OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | Vectors (1536 dimensions) |
 | `CP_AI_BUDGET_USD` | `10` | Hard spend cap per calendar month. `0` keeps everything offline |
 | `CP_AI_BUDGET_PERIOD` | `month` | Or `total` for a one-off cap |
 
 - Every request is priced at its worst case **before** it is sent and refused if it could cross the cap. Actual cost is charged afterwards.
 - `docker compose exec api python -m app.cli ai-spend` shows spend so far.
-- After adding a key, run `python -m app.cli reembed` to upgrade existing vectors.
+- Embeddings, match explanations, writing tools, reranking and the assistants run their offline versions by default; add a task to `CP_AI_ALLOWED_TASKS` to turn one on.
 - Every call is logged in `ai_runs`, with tokens, cost and status.
 
 ## Quality
 
 ```bash
-cd backend && uv run pytest                     # 386 tests against real Postgres + RLS (no OpenAI calls)
+cd backend && uv run pytest                     # 393 tests against real Postgres + RLS (no OpenAI calls)
 cd backend && uv run ruff check . && uv run mypy app
 cd apps/web && npm run lint && npm run typecheck && npm run build
 cd apps/web && npm run e2e                      # 13 Playwright journeys against the running stack

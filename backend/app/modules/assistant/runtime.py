@@ -130,7 +130,7 @@ async def handle_message(
         conv.title = text.strip()[:80] or conv.title
     await db.commit()
 
-    llm = get_llm()
+    llm = get_llm("assistant")
     cards: list[dict[str, Any]] = []
     if llm is not None:
         reply: str | None = None

@@ -90,6 +90,13 @@ def app() -> FastAPI:
 
 
 @pytest.fixture(autouse=True)
+def _all_ai_tasks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests exercise every provider path (with FakeLLM); test_ai_tasks.py covers the
+    production allowlist."""
+    monkeypatch.setattr(settings, "ai_allowed_tasks", "*")
+
+
+@pytest.fixture(autouse=True)
 def _clean(app: FastAPI) -> Iterator[None]:
     yield
     _truncate()

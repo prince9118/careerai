@@ -108,6 +108,8 @@ export IMAGE_TAG=$(cat .release)
 docker compose -f docker-compose.prod.yml ps
 docker compose -f docker-compose.prod.yml logs -f api worker
 docker compose -f docker-compose.prod.yml exec api python -m app.cli ai-spend
+# once, to load real openings (refuses to run a second time):
+docker compose -f docker-compose.prod.yml exec api python -m app.cli import-jobs --limit 120
 ```
 
 - **Backups.** Cron runs `backup.sh` daily at 21:15 UTC: a compressed `pg_dump` in

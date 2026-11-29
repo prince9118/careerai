@@ -314,6 +314,8 @@ async def apply(
     job = await db.scalar(select(Job).where(Job.id == job_id, Job.status == JobStatus.published))
     if job is None:
         raise not_found("Job")
+    if job.source_url:
+        raise conflict("external_job", "Apply for this role on the company's careers page")
     existing = await db.scalar(
         select(Application.id).where(
             Application.job_id == job_id, Application.candidate_id == ctx.candidate_id

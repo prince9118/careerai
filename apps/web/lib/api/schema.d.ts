@@ -2808,6 +2808,10 @@ export interface components {
              * @default false
              */
             saved: boolean;
+            /** Source */
+            source?: string | null;
+            /** Source Url */
+            source_url?: string | null;
         };
         /** JobDetail */
         JobDetail: {
@@ -2836,6 +2840,10 @@ export interface components {
              * @default false
              */
             saved: boolean;
+            /** Source */
+            source?: string | null;
+            /** Source Url */
+            source_url?: string | null;
             /** Description Md */
             description_md: string;
             /** Min Years */

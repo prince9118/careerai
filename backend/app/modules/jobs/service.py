@@ -324,6 +324,8 @@ async def _cards(
             ],
             published_at=j.published_at,
             saved=j.id in saved,
+            source=j.source,
+            source_url=j.source_url,
         )
         for j, c in rows
     ]

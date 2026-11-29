@@ -63,6 +63,15 @@ class Settings(BaseSettings):
     # Hard cap on provider spend. 0 disables provider calls entirely (everything offline).
     ai_budget_usd: float = 10.0
     ai_budget_period: Literal["month", "total"] = "month"
+    # Which AI tasks may use the provider. Everything else runs its offline version.
+    # Default: only where a model clearly earns its cost (reading a resume, reading or
+    # drafting a job description). "*" allows every task.
+    ai_allowed_tasks: str = "resume_parse,jd_extract,jd_generate"
+
+    def ai_task_allowed(self, task: str) -> bool:
+        allowed = {t.strip() for t in self.ai_allowed_tasks.split(",") if t.strip()}
+        return "*" in allowed or task in allowed
+
     # Celery workers run each task in a fresh event loop, so they must not pool connections.
     db_null_pool: bool = False
 

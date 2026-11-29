@@ -50,6 +50,7 @@ export default async function CandidateJobPage({ params }: PageProps<"/candidate
           <h1 className="text-4xl font-normal tracking-tight">{job.title}</h1>
           <p className="text-muted-foreground">
             {job.company.name} · posted {postedAgo(job.published_at)}
+            {job.source_url && " · from their careers page"}
           </p>
           <JobMeta
             workMode={job.work_mode}
@@ -75,6 +76,7 @@ export default async function CandidateJobPage({ params }: PageProps<"/candidate
               jobId={job.id}
               companyName={job.company.name}
               appliedStatus={applied?.status ?? null}
+              externalUrl={job.source_url}
               resumes={resumes}
               gated={!!match?.gated}
             />

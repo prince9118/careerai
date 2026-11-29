@@ -2,15 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Dark mode follows the operating system; add class="dark" on <html> to force it. */
-@custom-variant dark {
-  &:where(.dark, .dark *) {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    @slot;
-  }
-}
+/* Light by default. Dark only when the visitor chooses it (class="dark" on <html>,
+   set by the theme toggle and restored before first paint). */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -101,7 +95,7 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.75rem;
-  --sidebar: oklch(0.97 0.012 88);
+  --sidebar: oklch(0.938 0.017 84);
   --sidebar-foreground: oklch(0.23 0.02 65);
   --sidebar-primary: oklch(0.23 0.02 65);
   --sidebar-primary-foreground: oklch(0.96 0.015 85);
@@ -141,7 +135,7 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.21 0.014 65);
+  --sidebar: oklch(0.165 0.012 65);
   --sidebar-foreground: oklch(0.94 0.015 85);
   --sidebar-primary: oklch(0.94 0.015 85);
   --sidebar-primary-foreground: oklch(0.2 0.015 65);
@@ -149,48 +143,6 @@
   --sidebar-accent-foreground: oklch(0.94 0.03 85);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.78 0.15 75);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.17 0.012 65);
-    --foreground: oklch(0.94 0.015 85);
-    --card: oklch(0.21 0.014 65);
-    --card-foreground: oklch(0.94 0.015 85);
-    --popover: oklch(0.22 0.014 65);
-    --popover-foreground: oklch(0.94 0.015 85);
-    --primary: oklch(0.94 0.015 85);
-    --primary-foreground: oklch(0.2 0.015 65);
-    --secondary: oklch(0.27 0.014 65);
-    --secondary-foreground: oklch(0.94 0.015 85);
-    --muted: oklch(0.26 0.013 65);
-    --muted-foreground: oklch(0.72 0.02 80);
-    --accent: oklch(0.3 0.04 70);
-    --accent-foreground: oklch(0.94 0.03 85);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.78 0.15 75);
-    --brand: oklch(0.8 0.165 75);
-    --brand-foreground: oklch(0.2 0.03 60);
-    --brand-soft: oklch(0.29 0.05 70);
-    --brand-ink: oklch(0.82 0.14 78);
-    --glow: oklch(0.8 0.16 72 / 0.14);
-    --glow-strong: oklch(0.8 0.16 72 / 0.22);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.21 0.014 65);
-    --sidebar-foreground: oklch(0.94 0.015 85);
-    --sidebar-primary: oklch(0.94 0.015 85);
-    --sidebar-primary-foreground: oklch(0.2 0.015 65);
-    --sidebar-accent: oklch(0.3 0.04 70);
-    --sidebar-accent-foreground: oklch(0.94 0.03 85);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.78 0.15 75);
-}
 }
 
 @layer base {
@@ -210,7 +162,7 @@
     font-weight: 450;
     letter-spacing: -0.015em;
   }
-  /* Editorial emphasis: an italic word in the accent ink, as in "Matched *both* ways." */
+  /* Editorial emphasis: an italic word in the accent ink, as in "Every match, *explained*." */
   :is(h1, h2, h3) em {
     font-style: italic;
     color: var(--brand-ink);
@@ -221,8 +173,11 @@
   }
   /* Browser surfaces carry the palette too. */
   html {
-    color-scheme: light dark;
+    color-scheme: light;
     scrollbar-color: color-mix(in oklch, var(--foreground) 25%, transparent) transparent;
+  }
+  html.dark {
+    color-scheme: dark;
   }
   input,
   textarea {

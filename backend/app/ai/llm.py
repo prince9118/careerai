@@ -366,8 +366,12 @@ def set_llm_override(client: LLMClient | None) -> None:
     _override = client
 
 
-def get_llm() -> LLMClient | None:
-    """The configured provider, or None when running offline (no API key)."""
+def get_llm(task: str | None = None) -> LLMClient | None:
+    """The configured provider for ``task``, or None when that task runs offline: no API key,
+    or the task is not in CP_AI_ALLOWED_TASKS. ``task=None`` is for explicit developer
+    tooling (the eval) only."""
+    if task is not None and not settings.ai_task_allowed(task):
+        return None
     if _override is not None:
         return _override
     if settings.openai_api_key is None:

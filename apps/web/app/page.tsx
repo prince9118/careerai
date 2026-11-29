@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRightIcon, PlusIcon } from "lucide-react";
 
 import { Logo } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -79,6 +80,7 @@ export default function LandingPage() {
             </a>
           </nav>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
               Log in
             </Link>
