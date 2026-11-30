@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
+import { ArrowUpRightIcon, ChevronsUpDownIcon, LogOutIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -28,12 +28,12 @@ export function UserMenuClient({
   name,
   email,
   subtitle,
-  settingsHref,
+  links,
 }: {
   name: string;
   email: string;
   subtitle: string;
-  settingsHref: string;
+  links: { href: string; label: string }[];
 }) {
   const router = useRouter();
 
@@ -68,10 +68,13 @@ export function UserMenuClient({
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => router.push(settingsHref)}>
-          <SettingsIcon />
-          Settings
-        </DropdownMenuItem>
+        {links.map((l) => (
+          <DropdownMenuItem key={l.href} onClick={() => router.push(l.href)}>
+            <ArrowUpRightIcon />
+            {l.label}
+          </DropdownMenuItem>
+        ))}
+        {links.length > 0 && <DropdownMenuSeparator />}
         <DropdownMenuItem onClick={logout}>
           <LogOutIcon />
           Log out

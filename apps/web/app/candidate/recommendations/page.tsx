@@ -25,7 +25,7 @@ export default async function RecommendationsPage({ searchParams }: PageProps<"/
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-4xl font-normal tracking-tight">Recommended for you</h1>
+          <h1 className="text-4xl sm:text-5xl font-normal">Recommended for you</h1>
           <p className="text-sm text-muted-foreground">
             {rerank
               ? "Our matching engine's top picks, re-ranked by AI. Needs AI processing allowed in Settings."

@@ -1,8 +1,10 @@
 import { getMe } from "@/lib/api/server";
 
+import type { NavItem } from "./nav-links";
 import { UserMenuClient } from "./user-menu-client";
 
-export async function UserMenu() {
+/** The account card: who is signed in, the sections that don't fit a phone tab bar, and sign out. */
+export async function UserMenu({ extra = [] }: { extra?: NavItem[] }) {
   const me = await getMe();
   if (!me) return null;
   return (
@@ -10,7 +12,7 @@ export async function UserMenu() {
       name={me.full_name}
       email={me.email}
       subtitle={me.company ? `${me.company.name} · ${me.company.role}` : "Candidate"}
-      settingsHref={me.company ? "/company/settings" : "/candidate/settings"}
+      links={extra.map(({ href, label }) => ({ href, label }))}
     />
   );
 }

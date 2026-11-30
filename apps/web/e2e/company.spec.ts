@@ -47,13 +47,13 @@ test("admin creates a company, invites a recruiter who joins, and the audit log 
 
   // Recruiters see the team but not admin-only tools.
   await recruiter.getByRole("link", { name: "Settings" }).click();
-  await expect(recruiter.getByText("Robin Recruiter")).toBeVisible();
+  await expect(recruiter.getByRole("main").getByText("Robin Recruiter")).toBeVisible();
   await expect(recruiter.getByRole("tab", { name: "Audit log" })).toHaveCount(0);
   await expect(recruiter.getByRole("button", { name: "Send invite" })).toHaveCount(0);
 
   // --- Admin: sees the new member, promotes them, checks the audit log
   await page.reload();
-  await expect(page.getByText("Robin Recruiter")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Robin Recruiter")).toBeVisible();
   await page.getByLabel("Role for Robin Recruiter").selectOption("admin");
   await expect(page.getByText("Role updated")).toBeVisible();
 

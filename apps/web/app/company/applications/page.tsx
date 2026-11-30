@@ -29,7 +29,7 @@ export default async function CompanyApplicationsPage({ searchParams }: PageProp
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-4xl font-normal tracking-tight">Applications</h1>
+        <h1 className="text-4xl sm:text-5xl font-normal">Applications</h1>
         <p className="text-sm text-muted-foreground">
           Review applicants, move them through your pipeline, and schedule interviews.
         </p>

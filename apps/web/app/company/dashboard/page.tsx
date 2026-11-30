@@ -45,9 +45,9 @@ export default async function CompanyDashboard() {
   ].filter(Boolean);
 
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <header>
-        <h1 className="text-4xl font-normal tracking-tight">{me.company.name}</h1>
+        <h1 className="text-4xl sm:text-5xl font-normal">{me.company.name}</h1>
         <p className="mt-2 text-muted-foreground">{summary.join(" · ")}</p>
       </header>
 
@@ -129,7 +129,7 @@ export default async function CompanyDashboard() {
         )}
       </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <Panel title="Pipeline" action={{ href: "/company/analytics", label: "Analytics" }}>
           <figure className="border-t px-5 py-4">
             <ul className="grid gap-2.5" aria-label="Applications by stage">

@@ -46,9 +46,9 @@ export default async function CandidateDashboard() {
   ].filter(Boolean);
 
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <header>
-        <h1 className="text-4xl font-normal tracking-tight">
+        <h1 className="text-4xl sm:text-5xl font-normal">
           Good to see you, <em>{firstName}</em>.
         </h1>
         <p className="mt-2 text-muted-foreground">{summary.join(" · ")}</p>
@@ -115,7 +115,7 @@ export default async function CandidateDashboard() {
         })()}
       </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Panel title="Top picks for you" action={{ href: "/candidate/recommendations", label: "See all" }}>
           {picks.length === 0 ? (
             <p className="border-t px-5 py-5 text-sm text-muted-foreground">
@@ -127,14 +127,16 @@ export default async function CandidateDashboard() {
                 <li key={job.id}>
                   <Link
                     href={`/candidate/jobs/${job.id}`}
-                    className="group grid gap-1 px-5 py-4 transition-colors hover:bg-secondary/60"
+                    className="group grid min-w-0 grid-cols-1 gap-1 px-5 py-4 transition-colors hover:bg-secondary/60"
                   >
-                    <span className="flex items-start justify-between gap-3">
+                    <span className="flex min-w-0 items-start justify-between gap-3">
                       <span className="min-w-0">
                         <span className="block truncate font-medium group-hover:underline">{job.title}</span>
                         <span className="text-sm text-muted-foreground">{job.company.name}</span>
                       </span>
-                      <MatchBadge score={match.score} band={match.band} />
+                      <span className="shrink-0 whitespace-nowrap">
+                        <MatchBadge score={match.score} band={match.band} />
+                      </span>
                     </span>
                     {match.highlights[0] && (
                       <span className="text-xs text-muted-foreground">{match.highlights[0]}</span>

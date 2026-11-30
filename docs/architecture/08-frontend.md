@@ -81,18 +81,16 @@ AI is always something the user **asks for**: a button such as "Explain in plain
 
 ## Design system
 
-An editorial, warm look: calm surfaces, a serif voice for headings, and one amber accent. All design decisions are tokens in `app/globals.css`, so components never hard-code colours.
+A monochrome system adapted, with the author's permission, from [anand9125/elip.yc](https://github.com/anand9125/elip.yc). All decisions are tokens in `app/globals.css`, so components never hard-code colours.
 
 | Element | Choice |
 |---|---|
-| Type | **Newsreader** (an editorial serif with true italics) for headings and **Geist** for UI text, both variable fonts self-hosted by `next/font`. Geist Mono for code. An `<em>` inside a heading renders as an amber italic ("Matched *both* ways") |
-| Colour | Warm cream page (`--background`), lighter cream cards, ink-brown text and primary buttons, and an amber brand (`--brand`, `--brand-soft`). Amber is a fill, glow and focus colour; accent text uses `--brand-ink`, which passes contrast |
-| Elevation | Declared once: cards use a hairline border only (no border-plus-shadow "ghost card"); primary buttons carry a soft, offset amber shadow |
-| Shape and rhythm | 12 px base radius, 16 px cards, hairline dividers between rows, generous whitespace, pill navigation with a quiet card-coloured active state |
-| Motion | One authored moment per page: the landing diagram draws in, and app pages fade up once on entry. Beyond that, only a small hover lift on buttons and clickable cards, shimmer skeletons and growing progress bars. All motion is disabled under `prefers-reduced-motion` |
-| Dark mode | **Light by default.** A sun/moon toggle (sidebar, landing and auth pages) switches to dark and remembers the choice in `localStorage`; a tiny inline script restores it before first paint, so there is no flash. Surfaces become warm charcoal and the amber stays |
-
-The landing page follows the same language. A clean split hero puts a one-line serif headline, a short paragraph and one primary action beside an exact diagram of the product's mechanism: a profile's skills and a role's requirements, with matched pairs drawing in, the gap marked and the verdict in words. It's pure geometry, labelled as an illustrative example, and it's the page's one motion moment. Below come a three-step sequence on hairline rules, divider-row principles, an FAQ accordion and a closing call to action. There are no section numbers, eyebrow labels, card grids or decorative illustration.
+| Colour | Black and white. Hierarchy comes from weight, size and greys; the only hues are red and green, where the app must signal an error or a success. The older accent tokens (`--brand`, `--brand-soft`) map to ink and a grey fill |
+| Type | **Geist** for UI text and **Fraunces** (soft display serif with true italics) for headings, both self-hosted by `next/font`. The logo is the lowercase wordmark "careerpilot." in Fraunces, or a black "c." tile when compact |
+| Shape | Pill buttons that press in, 24 px cards with one hairline border, round badges |
+| Shell | Grey sidebar (collapses to icons, remembered per device) beside the work in a white, bordered panel. Phones get a top bar and a bottom tab bar with the five main sections; the rest sit in the account menu |
+| Motion | One authored moment per page (the landing diagram draws in; app pages fade up once). All motion is disabled under `prefers-reduced-motion` |
+| Dark mode | Light by default; a sun/moon toggle switches to dark and remembers the choice |
 
 ## Accessibility
 

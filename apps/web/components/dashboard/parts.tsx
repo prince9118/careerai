@@ -16,7 +16,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-2xl bg-card ring-1 ring-border", className)} aria-label={title}>
+    <section className={cn("min-w-0 rounded-3xl bg-card ring-1 ring-border", className)} aria-label={title}>
       <header className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
         <h2 className="text-lg tracking-tight">{title}</h2>
         {action && (

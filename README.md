@@ -187,6 +187,10 @@ Still to do:
 - A **live-model evaluation** run, and tuning candidate → job ranking.
 - A pre-launch security review of rate limiting behind the hosting proxy.
 
+## Credits
+
+The app's visual design (monochrome palette, Geist and Fraunces type, sidebar shell and page layout) is adapted, with the author's permission, from [anand9125/elip.yc](https://github.com/anand9125/elip.yc).
+
 ## Documentation
 
 - [Architecture](docs/architecture/README.md)

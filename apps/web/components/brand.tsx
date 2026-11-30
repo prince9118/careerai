@@ -1,21 +1,42 @@
 import Link from "next/link";
-import { CompassIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-export function Logo({ className, href = "/" }: { className?: string; href?: string }) {
+/** The name as the logo writes it: lowercase, in the display serif, with a full stop. */
+const WORDMARK = "careerpilot.";
+
+/**
+ * The logo, the same everywhere: the wordmark and nothing else. `compact`: the short form
+ * ("c.") on a black tile, for a collapsed sidebar or a phone bar. The name stays readable to
+ * screen readers either way.
+ */
+export function Logo({
+  className,
+  href = "/",
+  compact = false,
+}: {
+  className?: string;
+  href?: string;
+  compact?: boolean;
+}) {
   return (
     <Link
       href={href}
-      className={cn(
-        "group/logo flex items-center gap-2 font-heading text-xl font-medium tracking-tight",
-        className,
-      )}
+      aria-label="CareerPilot"
+      className={cn("inline-flex items-center rounded-lg", className)}
     >
-      <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-brand-foreground shadow-glow-sm transition-transform duration-500 ease-out group-hover/logo:rotate-[18deg]">
-        <CompassIcon className="size-4" aria-hidden />
-      </span>
-      CareerPilot
+      {compact ? (
+        <span
+          aria-hidden
+          className="grid size-9 place-items-center rounded-[0.65rem] bg-primary pb-0.5 font-heading text-[1.35rem] leading-none tracking-[-0.03em] text-primary-foreground"
+        >
+          c.
+        </span>
+      ) : (
+        <span aria-hidden className="font-heading text-[1.75rem] leading-none tracking-[-0.03em]">
+          {WORDMARK}
+        </span>
+      )}
     </Link>
   );
 }

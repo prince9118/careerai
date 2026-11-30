@@ -47,7 +47,7 @@ export default async function CandidateJobPage({ params }: PageProps<"/candidate
       </Link>
       <div className="flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1 grid gap-2">
-          <h1 className="text-4xl font-normal tracking-tight">{job.title}</h1>
+          <h1 className="text-4xl sm:text-5xl font-normal">{job.title}</h1>
           <p className="text-muted-foreground">
             {job.company.name} · posted {postedAgo(job.published_at)}
             {job.source_url && " · from their careers page"}

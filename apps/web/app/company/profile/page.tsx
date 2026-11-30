@@ -17,7 +17,7 @@ export default async function CompanyProfilePage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-4xl font-normal tracking-tight">Company profile</h1>
+        <h1 className="text-4xl sm:text-5xl font-normal">Company profile</h1>
         <p className="text-sm text-muted-foreground">
           Shown to candidates on your public company page and job posts.
         </p>
