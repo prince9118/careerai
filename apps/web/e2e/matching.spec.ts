@@ -72,21 +72,21 @@ test("two-way matching: candidate sees an explained recommendation, recruiter se
     discoverability_consent: true,
   });
 
-  // Candidate: recommendation with explanation and skill gap
+  // Candidate: the match opens to show why it fits and what might be missing, with evidence
   await cand.goto("/candidate/recommendations");
-  // The skill-gap panel can also mention the job, so anchor on the card's title link.
   const card = cand
+    .getByRole("list", { name: "Matches" })
     .getByRole("listitem")
-    .filter({ has: cand.getByRole("link", { name: jobTitle, exact: true }) })
-    .first();
+    .filter({ hasText: jobTitle });
   await expect(card).toBeVisible();
-  await expect(card.getByText("Has 2 of 2 required skills")).toBeVisible();
-  await expect(card.getByText("Kubernetes (nice to have)")).toBeVisible();
+  const toggle = card.getByRole("button", { name: new RegExp(jobTitle) });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await expect(card.getByText("You list Python, which the role asks for.")).toBeVisible();
+  await expect(card.getByText("“Python, 7 yrs”", { exact: false })).toBeVisible();
+  await expect(card.getByText("Kubernetes is a nice-to-have that your profile doesn't list.")).toBeVisible();
   await card.getByRole("button", { name: "Show score breakdown" }).click();
   await expect(card.getByText("Skills ×0.25")).toBeVisible();
-  await expect(
-    cand.getByRole("heading", { name: "Skills to grow" }).or(cand.getByText("Skills to grow")),
-  ).toBeVisible();
+  await expect(cand.getByRole("heading", { name: "Skills to grow" })).toBeVisible();
 
   // Recruiter: ranked, anonymised candidate for the job
   await page.goto(`/company/jobs/${job.id}`);

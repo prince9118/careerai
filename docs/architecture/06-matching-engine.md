@@ -114,6 +114,16 @@ Bands: strong ≥ 0.75, good ≥ 0.60, fair ≥ 0.45, weak below.
 
 The **plain-language explanation** (`POST …/match-explanation`) is an LLM paraphrase written only from this object. It passes the faithfulness gate in the [AI layer](05-ai-layer.md#consent-and-data-minimisation), and falls back to a template built from the same highlights and gaps.
 
+### Point-by-point detail and the set-aside list
+
+`detail()` turns the same component data into three lists for the matches page, each point with its evidence (`source` is `profile` or `posting`, plus a short `quote`):
+
+- **fits:** matched skills with years, experience inside the asked range, location, preferences met, relevant titles.
+- **missing:** required and nice-to-have skills not listed, related-skill partial matches, experience below the range, location or preference mismatches.
+- **check:** what the posting doesn't say but you care about (pay against your minimum, an unstated location, no listed skills, a work mode outside your preference).
+
+Jobs gated by a candidate dealbreaker are not dropped silently. `GET /candidates/me/recommendations/set-aside` returns them ranked by the score they would have had, each with `gated_reason`, for example "The role is onsite; you only want remote." The UI groups them by the rule they broke.
+
 ## 6. LLM reranking (optional)
 
 `?rerank=true` on either recommendation endpoint sends the engine's top 20 to the `rerank` prompt (`app/modules/matching/rerank.py`):

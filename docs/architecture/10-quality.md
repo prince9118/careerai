@@ -14,7 +14,7 @@
 | End to end | Playwright (Chromium) against the Compose stack | Real browser journeys across both portals |
 | Evaluation | `python -m app.eval.run` | Quality metrics for parsing, extraction, ranking and explanations |
 
-The backend has 393 tests in 19 files, and they run against a database migrated with the real Alembic migrations. Tests run as the non-owner app role, so RLS is part of every test, not a special case.
+The backend has 396 tests in 19 files, and they run against a database migrated with the real Alembic migrations. Tests run as the non-owner app role, so RLS is part of every test, not a special case.
 
 ### Fixtures that make this practical
 

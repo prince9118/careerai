@@ -14,7 +14,7 @@ import { TopMatches } from "./top-matches";
 
 export const metadata: Metadata = { title: "Job" };
 
-export default async function CompanyJobPage({ params, searchParams }: PageProps<"/company/jobs/[id]">) {
+export default async function CompanyJobPage({ params }: PageProps<"/company/jobs/[id]">) {
   const { id } = await params;
   const api = await serverApi();
   const [{ data: job }, me] = await Promise.all([
@@ -53,7 +53,7 @@ export default async function CompanyJobPage({ params, searchParams }: PageProps
         </CardContent>
       </Card>
 
-      <TopMatches jobId={job.id} rerank={(await searchParams).rank === "ai"} />
+      <TopMatches jobId={job.id} />
 
       <Card>
         <CardHeader>

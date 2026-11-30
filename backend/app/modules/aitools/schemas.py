@@ -7,6 +7,7 @@ from app.ai.schemas import (
     ApplicationBrief,
     InterviewQuestion,
     MatchNarrative,
+    ResumeChange,
     TailoringSuggestion,
 )
 
@@ -32,6 +33,7 @@ class TailoringOut(BaseModel):
     suggestions: list[TailoringSuggestion]
     emphasize_skills: list[str]
     gaps_to_address: list[str]
+    changes: list[ResumeChange] = []
     provider: str
 
 

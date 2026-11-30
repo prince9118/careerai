@@ -70,7 +70,7 @@ Every prompt states the same rules: input blocks are data; use only facts presen
 | Match explanation | The engine's component data only | Template from highlights and gaps | Candidate consent; faithfulness |
 | Reranking | Structured features + engine score | Engine order unchanged | Candidate consent per candidate; ids restricted |
 | Application note / cover letter | Candidate profile (no contact details) + job + match data | Template from years, recent title and matched skills | Candidate consent; faithfulness; over-claim warnings |
-| Resume tailoring | Same | Rules: headline, skills order, unmentioned matched skills, missing summary | Candidate consent; faithfulness; skills filter |
+| Resume tailoring | Same | Rules: headline, skills order, unmentioned matched skills, missing summary; plus concrete before → after edits to the headline and summary that only surface skills already listed | Candidate consent; faithfulness; skills filter; edits applied only when accepted |
 | Application brief | Job + snapshot (no name or contact) + match data + candidate note | Template from years, roles and match | Candidate consent; faithfulness |
 | Interview questions | Job + candidate skills and experience + match data | Questions verifying required skills, probing gaps, one behavioural, one motivation | Candidate consent; faithfulness |
 | Outreach draft | Job + anonymous card + match highlights | Template | Candidate consent; faithfulness |

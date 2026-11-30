@@ -69,6 +69,14 @@ Both portals share `PortalShell`: a quiet sidebar on the page tone (logo, icon n
 | `components/charts/` | Single-series bar chart with a table view (analytics) |
 | `components/notifications-bell.tsx` | Unread count and dropdown |
 
+### Matches, shortlist and resume review
+
+Adapted, with the author's permission, from anand9125/elip.yc:
+
+- **Matches** (`components/matching/matches-view.tsx`): Matches / Set aside tabs, fit filters (Strong fit, Fit, Stretch), and cards that open to three columns: why it fits, what might be missing, and what to check before applying. Every point cites its evidence ("From your profile: …", "From the job posting: …"). The Set aside tab groups jobs by the dealbreaker they broke.
+- **Shortlist** (`app/company/jobs/[id]/top-matches.tsx`): anonymised candidate cards with why they fit, what to check, and why the role might appeal to them.
+- **Resume review** (`components/ai/change-review.tsx`): each proposed edit as before → after with a word-level diff, Accept or Reject per change, and "Approve and apply" to write the accepted ones to the profile.
+
 ### AI in the UI
 
 AI is always something the user **asks for**: a button such as "Explain in plain words", "Draft a cover letter", "Tailor my resume", "Draft with AI", "Summarise", "Interview questions", or "AI re-rank". Results appear inline and are editable, and `ProviderNote` labels each one as written by AI or as a template. Candidates are told that allowing AI processing in Settings gets them the AI version. The re-rank toggles are links (`?rank=ai`), so the server renders them and the state is shareable.

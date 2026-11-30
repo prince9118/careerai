@@ -140,7 +140,7 @@ docker compose up -d api worker
 ## Quality
 
 ```bash
-cd backend && uv run pytest                     # 393 tests against real Postgres + RLS (no OpenAI calls)
+cd backend && uv run pytest                     # 396 tests against real Postgres + RLS (no OpenAI calls)
 cd backend && uv run ruff check . && uv run mypy app
 cd apps/web && npm run lint && npm run typecheck && npm run build
 cd apps/web && npm run e2e                      # 13 Playwright journeys against the running stack

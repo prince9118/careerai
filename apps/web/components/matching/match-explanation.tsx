@@ -8,11 +8,20 @@ import type { MatchOut } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 const BAND_STYLE: Record<string, string> = {
-  strong: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  good: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
-  fair: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  weak: "bg-muted text-muted-foreground",
-  excluded: "bg-muted text-muted-foreground",
+  strong: "border border-foreground bg-foreground text-background",
+  good: "border border-foreground/30 text-foreground",
+  fair: "border border-transparent bg-secondary text-secondary-foreground",
+  weak: "border border-transparent bg-secondary text-muted-foreground",
+  excluded: "border border-transparent bg-secondary text-muted-foreground",
+};
+
+/** The band in plain words: strong fit, fit, or a stretch. */
+export const FIT_LABEL: Record<string, string> = {
+  strong: "Strong fit",
+  good: "Fit",
+  fair: "Stretch",
+  weak: "Stretch",
+  excluded: "Set aside",
 };
 
 const COMPONENT_LABELS: Record<string, string> = {
@@ -28,29 +37,24 @@ export function MatchBadge({ score, band }: { score: number; band: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums capitalize",
+        "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums",
         BAND_STYLE[band] ?? BAND_STYLE.weak,
       )}
       title={`Match score ${Math.round(score * 100)} / 100`}
     >
-      {Math.round(score * 100)}% · {band}
+      {Math.round(score * 100)}% · {FIT_LABEL[band] ?? band}
     </span>
   );
 }
 
 export function MatchExplanation({ match, defaultOpen = false }: { match: MatchOut; defaultOpen?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const components = Object.entries(match.components).sort(
-    (a, b) => Number(b[1].weight ?? 0) - Number(a[1].weight ?? 0),
-  );
-
   return (
     <div className="grid gap-3 text-sm">
       {match.highlights.length > 0 && (
         <ul className="grid gap-1">
           {match.highlights.map((h) => (
             <li key={h} className="flex items-start gap-2">
-              <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-emerald-600" aria-hidden />
+              <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden />
               {h}
             </li>
           ))}
@@ -60,12 +64,25 @@ export function MatchExplanation({ match, defaultOpen = false }: { match: MatchO
         <ul className="grid gap-1 text-muted-foreground">
           {match.gaps.map((g) => (
             <li key={g} className="flex items-start gap-2">
-              <MinusIcon className="mt-0.5 size-3.5 shrink-0 text-amber-600" aria-hidden />
+              <MinusIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
               {g}
             </li>
           ))}
         </ul>
       )}
+      <ScoreBreakdown match={match} defaultOpen={defaultOpen} />
+    </div>
+  );
+}
+
+/** How the score was built: each component, its weight and value. */
+export function ScoreBreakdown({ match, defaultOpen = false }: { match: MatchOut; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const components = Object.entries(match.components).sort(
+    (a, b) => Number(b[1].weight ?? 0) - Number(a[1].weight ?? 0),
+  );
+  return (
+    <div className="grid gap-3">
       <button
         type="button"
         onClick={() => setOpen(!open)}

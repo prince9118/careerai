@@ -37,6 +37,14 @@ async def recommendations(
     return await service.recommend_jobs(db, ctx, limit, rerank=rerank)
 
 
+@router.get("/candidates/me/recommendations/set-aside", response_model=list[Recommendation])
+async def set_aside(
+    ctx: CandidateContext, db: DB, limit: int = Query(default=50, ge=1, le=100)
+) -> list[Recommendation]:
+    """Jobs left out because they break one of your dealbreakers, with the rule each broke."""
+    return await service.set_aside_jobs(db, ctx, limit)
+
+
 @router.post(
     "/candidates/me/recommendations/{job_id}/dismiss", status_code=status.HTTP_204_NO_CONTENT
 )

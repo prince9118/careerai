@@ -61,6 +61,8 @@ def match_out(m: Match) -> MatchOut:
         highlights=m.highlights,
         gaps=m.gaps,
         rerank=m.rerank,
+        detail=m.detail,
+        gated_reason=m.gated_reason,
     )
 
 
@@ -182,6 +184,28 @@ async def recommend_jobs(
     await _log(db, "candidate_to_job", ctx.candidate_id, ranked)
     await db.commit()
     return [Recommendation(job=cards[jid], match=match_out(m)) for jid, m in ranked if jid in cards]
+
+
+async def set_aside_jobs(
+    db: AsyncSession, ctx: RequestContext, limit: int = 50
+) -> list[Recommendation]:
+    """Jobs that would have matched but break one of the candidate's dealbreakers, each with
+    the rule it broke. Ranked by the score they would have had."""
+    assert ctx.candidate_id is not None
+    c = await own_features(db, ctx)
+    jobs = await load_jobs(db, await _candidate_job_pool(db, c))
+    ruled = [
+        (jid, m)
+        for jid, m in ((jid, engine.score(c, j, "candidate_to_job")) for jid, j in jobs.items())
+        if m.gated and m.gated.startswith("dealbreaker:")
+    ]
+    ruled.sort(key=lambda x: -engine.ungated_total(x[1]))
+    ruled = ruled[:limit]
+    cards = {
+        card.id: card
+        for card in await jobs_service.cards_for(db, [jid for jid, _ in ruled], ctx.candidate_id)
+    }
+    return [Recommendation(job=cards[jid], match=match_out(m)) for jid, m in ruled if jid in cards]
 
 
 async def match_for_job(db: AsyncSession, ctx: RequestContext, job_id: uuid.UUID) -> MatchOut:

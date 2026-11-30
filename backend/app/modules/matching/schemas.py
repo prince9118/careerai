@@ -17,6 +17,9 @@ class MatchOut(BaseModel):
     highlights: list[str]
     gaps: list[str]
     rerank: dict[str, Any] | None = None
+    # Point by point: {"fits" | "missing" | "check": [{text, source?, quote?}]}
+    detail: dict[str, list[dict[str, str]]] = {}
+    gated_reason: str | None = None
 
 
 class MatchSummary(BaseModel):

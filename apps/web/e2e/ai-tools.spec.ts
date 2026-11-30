@@ -67,6 +67,13 @@ test("AI writing tools: explanation, cover letter, tailoring, note draft, recrui
   await expect(tips.getByText("Kubernetes")).toBeVisible(); // listed as a gap
   await expect(tips.getByText("Python", { exact: true })).toBeVisible(); // lead with
 
+  // Before/after review: accept the headline edit and apply it to the profile
+  const review = cand.getByRole("region", { name: "Review each change" });
+  await expect(review.getByText("1. Headline")).toBeVisible();
+  await review.getByRole("button", { name: "Accept", exact: true }).first().click();
+  await review.getByRole("button", { name: "Approve and apply" }).click();
+  await expect(cand.getByText(/Applied 1 change to your profile/)).toBeVisible();
+
   // Apply with an AI-drafted note
   await cand.getByRole("button", { name: "Apply now" }).click();
   await cand.getByRole("button", { name: "Draft with AI" }).click();

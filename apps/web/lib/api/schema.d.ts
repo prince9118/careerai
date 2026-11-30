@@ -933,6 +933,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/candidates/me/recommendations/set-aside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Set Aside
+         * @description Jobs left out because they break one of your dealbreakers, with the rule each broke.
+         */
+        get: operations["set_aside_api_v1_candidates_me_recommendations_set_aside_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/candidates/me/recommendations/{job_id}/dismiss": {
         parameters: {
             query?: never;
@@ -3038,6 +3058,17 @@ export interface components {
             rerank?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Detail
+             * @default {}
+             */
+            detail: {
+                [key: string]: {
+                    [key: string]: string;
+                }[];
+            };
+            /** Gated Reason */
+            gated_reason?: string | null;
         };
         /** MatchSummary */
         MatchSummary: {
@@ -3481,6 +3512,27 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /**
+         * ResumeChange
+         * @description One concrete edit to the profile, shown as before -> after for the person to accept.
+         */
+        ResumeChange: {
+            /** Id */
+            id: string;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "headline" | "summary";
+            /** Label */
+            label: string;
+            /** Before */
+            before: string;
+            /** After */
+            after: string;
+            /** Why */
+            why: string;
+        };
         /** ResumeOut */
         ResumeOut: {
             /**
@@ -3614,6 +3666,11 @@ export interface components {
             emphasize_skills: string[];
             /** Gaps To Address */
             gaps_to_address: string[];
+            /**
+             * Changes
+             * @default []
+             */
+            changes: components["schemas"]["ResumeChange"][];
             /** Provider */
             provider: string;
         };
@@ -5844,6 +5901,37 @@ export interface operations {
                 limit?: number;
                 /** @description Re-rank the top 20 with the LLM */
                 rerank?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recommendation"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_aside_api_v1_candidates_me_recommendations_set_aside_get: {
+        parameters: {
+            query?: {
+                limit?: number;
             };
             header?: never;
             path?: never;

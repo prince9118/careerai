@@ -336,3 +336,67 @@ async def test_rls_blocks_company_reads_of_private_candidates(
     assert private_id not in visible and private_id not in skills_owners
     assert len(visible) == 2
     assert resumes == 0  # resumes are never readable by companies (until access grants)
+
+
+async def test_matches_explain_themselves_and_set_aside_shows_the_broken_rule(
+    actors: Actors, make_client: ClientFactory
+) -> None:
+    remote = await make_job(
+        actors.recruiter_a,
+        title="Senior Backend Engineer",
+        publish=True,
+        min_years=4,
+        max_years=10,
+        skills=[
+            {"name": "Python"},
+            {"name": "Kubernetes"},
+            {"name": "PostgreSQL", "importance": "preferred"},
+        ],
+    )
+    onsite = await make_job(
+        actors.recruiter_a, title="Backend Engineer", publish=True, work_mode="onsite"
+    )
+    cand = await make_client()
+    await build_candidate(cand, prefs={"dealbreakers": ["work_modes"]})
+
+    recs = (await cand.get(f"{ME}/recommendations")).json()
+    by_id = {r["job"]["id"]: r["match"] for r in recs}
+    assert onsite["id"] not in by_id  # breaks the remote-only rule
+    d = by_id[remote["id"]]["detail"]
+    fits = " ".join(p["text"] for p in d["fits"])
+    missing = " ".join(p["text"] for p in d["missing"])
+    assert "Python" in fits and "Kubernetes is required" in missing
+    python = next(p for p in d["fits"] if "Python" in p["text"])
+    assert python["source"] == "profile" and python["quote"] == "Python, 6 yrs"
+
+    ruled = (await cand.get(f"{ME}/recommendations/set-aside")).json()
+    assert [r["job"]["id"] for r in ruled] == [onsite["id"]]
+    assert ruled[0]["match"]["gated"] == "dealbreaker:work_mode"
+    assert ruled[0]["match"]["gated_reason"] == "The role is onsite; you only want remote."
+
+
+async def test_recruiter_shortlist_explains_fit_checks_and_appeal(
+    actors: Actors, make_client: ClientFactory
+) -> None:
+    job = await make_job(
+        actors.recruiter_a,
+        title="Backend Engineer",
+        publish=True,
+        skills=[{"name": "Python"}, {"name": "Kubernetes"}],
+    )
+    cand = await make_client()
+    await build_candidate(cand)  # remote, desired title "Backend Engineer"
+    recs = (
+        await actors.recruiter_a.get(f"{API}/company/jobs/{job['id']}/recommended-candidates")
+    ).json()
+    assert recs
+    d = recs[0]["match"]["detail"]
+    assert set(d) == {"fits", "check", "appeal"}
+    assert any("They list Python" in p["text"] for p in d["fits"])
+    assert any("Check whether they've used Kubernetes" in p["text"] for p in d["check"])
+    appeal = " ".join(p["text"] for p in d["appeal"])
+    assert "title is one they say they want" in appeal and "remote" in appeal
+    # Anonymised: nothing identifying in any point.
+    blob = str(d)
+    for secret in ("Private Person", "Secret Employer", "Austin", "+1 555"):
+        assert secret not in blob

@@ -23,6 +23,7 @@ from app.ai.schemas import (
     InterviewQuestion,
     InterviewQuestionSet,
     MatchNarrative,
+    ResumeChange,
     ResumeTailoring,
     TailoringSuggestion,
 )
@@ -346,13 +347,64 @@ async def tailor_resume(
         emphasize = [s for s in t.emphasize_skills if s.lower() in have]
         moved = [s for s in t.emphasize_skills if s.lower() not in have]
         gaps = list(dict.fromkeys([*t.gaps_to_address, *moved]))
+        changes = tailor_changes(snapshot, job, matched)
         return Generated(
-            t.model_copy(update={"emphasize_skills": emphasize, "gaps_to_address": gaps}), got[1]
+            t.model_copy(
+                update={"emphasize_skills": emphasize, "gaps_to_address": gaps, "changes": changes}
+            ),
+            got[1],
         )
     await _offline_run(db, "resume_tailor", record)
+    t = offline_tailoring(snapshot, job, matched, missing_req, missing_pref)
     return Generated(
-        offline_tailoring(snapshot, job, matched, missing_req, missing_pref), "offline"
+        t.model_copy(update={"changes": tailor_changes(snapshot, job, matched)}), "offline"
     )
+
+
+def tailor_changes(
+    snapshot: dict[str, Any], job: dict[str, Any], matched: list[str]
+) -> list[ResumeChange]:
+    """Concrete before -> after edits for one job. They only reorder or surface what the
+    profile already contains (skills the person lists that this job asks for), so nothing
+    is invented. Nothing is applied until the person accepts it."""
+    have = {x["name"].lower(): x["name"] for x in snapshot.get("skills", [])}
+    lead = [have[s.lower()] for s in matched if s.lower() in have][:3]
+    if not lead:
+        return []
+    title = str(job.get("title") or "this role")
+    out: list[ResumeChange] = []
+    headline = str(snapshot.get("headline") or "").strip()
+    missing_in_headline = [s for s in lead if s.lower() not in headline.lower()]
+    if missing_in_headline:
+        after = (
+            f"{headline} | {', '.join(missing_in_headline[:2])}" if headline else ", ".join(lead)
+        )
+        out.append(
+            ResumeChange(
+                id="headline",
+                field="headline",
+                label="Headline",
+                before=headline,
+                after=after[:200],
+                why=f"Recruiters read the headline first; it now names skills {title} asks for.",
+            )
+        )
+    summary = str(snapshot.get("summary") or "").strip()
+    missing_in_summary = [s for s in lead if s.lower() not in summary.lower()]
+    if missing_in_summary:
+        line = f"Hands-on with {', '.join(missing_in_summary)}."
+        after = f"{summary} {line}".strip() if summary else line
+        out.append(
+            ResumeChange(
+                id="summary",
+                field="summary",
+                label="Summary",
+                before=summary,
+                after=after[:5000],
+                why="Puts the overlap with this role up front, using skills already listed.",
+            )
+        )
+    return out
 
 
 def offline_tailoring(

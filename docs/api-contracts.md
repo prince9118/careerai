@@ -117,6 +117,8 @@ MatchExplanation = {
 SkillGapReport = { scope, gaps: [{ skill, importance: "required"|"preferred", frequency, jobs_unlocked: [{job_id, title, score_before, score_after}] }] }
 ```
 
+| GET | `/candidates/me/recommendations/set-aside` | C | Jobs left out by a dealbreaker: `[Recommendation]` with `match.gated` and `match.gated_reason` |
+
 ## 5. Candidate — applications & contact requests
 
 | Method | Path | Role | Request → Response |

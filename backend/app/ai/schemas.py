@@ -138,10 +138,22 @@ class TailoringSuggestion(BaseModel):
     reason: str = Field(default="", max_length=300)
 
 
+class ResumeChange(BaseModel):
+    """One concrete edit to the profile, shown as before -> after for the person to accept."""
+
+    id: str
+    field: Literal["headline", "summary"]
+    label: str
+    before: str
+    after: str
+    why: str
+
+
 class ResumeTailoring(BaseModel):
     suggestions: list[TailoringSuggestion] = Field(default_factory=list, max_length=8)
     emphasize_skills: list[str] = Field(default_factory=list, max_length=10)
     gaps_to_address: list[str] = Field(default_factory=list, max_length=8)
+    changes: list[ResumeChange] = Field(default_factory=list, max_length=6)
 
 
 # ------------------------------------------------------------------ recruiter writing

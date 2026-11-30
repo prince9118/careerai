@@ -300,3 +300,19 @@ async def test_outreach_draft(actors: Actors, world: dict[str, Any], fake_llm: F
     assert 10 <= len(r.json()["message"]) <= 2000
     r = await actors.recruiter_b.post(url, json={"job_id": job["id"]})
     assert r.status_code == 404  # another company's job
+
+
+async def test_tailoring_proposes_before_after_edits_from_the_profile_only(
+    world: dict[str, Any], fake_llm: FakeLLM
+) -> None:
+    cand, job = world["cand"], world["job"]
+    t = (await cand.post(f"{ME}/jobs/{job['id']}/resume-tailoring")).json()
+    changes = {c["field"]: c for c in t["changes"]}
+    # build_candidate's headline is "Backend Engineer with APIs" and lists Python + PostgreSQL.
+    assert changes["headline"]["before"] == "Backend Engineer with APIs"
+    assert "Python" in changes["headline"]["after"]
+    assert changes["summary"]["after"].startswith("I build backend systems.")
+    assert "Kubernetes" not in str(t["changes"])  # never claims a skill they don't list
+    # Applying an accepted change is an ordinary profile update.
+    r = await cand.patch(f"{ME}/profile", json={"headline": changes["headline"]["after"]})
+    assert r.status_code == 200 and r.json()["headline"] == changes["headline"]["after"]

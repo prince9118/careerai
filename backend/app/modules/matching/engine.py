@@ -128,6 +128,9 @@ class Match:
     gaps: list[str]
     ranking_version: str = RANKING_VERSION
     rerank: dict[str, object] | None = None  # {"score", "reason", "engine_score"} when reranked
+    # The match explained point by point, each with its evidence (see detail()).
+    detail: dict[str, list[dict[str, str]]] = field(default_factory=dict)
+    gated_reason: str | None = None  # the broken rule, in words, when gated
 
 
 # ------------------------------------------------------------------ helpers
@@ -428,8 +431,235 @@ def score(c: CandidateFeatures, j: JobFeatures, direction: Direction) -> Match:
     final = 0.0 if gated else round(total, 4)
     highlights, gaps = explain(comps, direction)
     return Match(
-        final, "excluded" if gated else band(final), direction, gated, comps, highlights, gaps
+        final,
+        "excluded" if gated else band(final),
+        direction,
+        gated,
+        comps,
+        highlights,
+        gaps,
+        detail=detail(comps, c, j, direction),
+        gated_reason=gate_reason(gated, c, j) if gated else None,
     )
+
+
+def ungated_total(m: Match) -> float:
+    """The weighted score a gated pair would have had (to rank what was set aside)."""
+    return round(
+        sum(
+            float(cast(float, c["score"])) * float(cast(float, c["weight"]))
+            for c in m.components.values()
+        ),
+        4,
+    )
+
+
+def _point(text: str, source: str | None = None, quote: str | None = None) -> dict[str, str]:
+    out = {"text": text}
+    if source and quote:
+        out["source"], out["quote"] = source, quote
+    return out
+
+
+def _money(n: int, currency: str) -> str:
+    return f"{n:,} {currency}"
+
+
+def detail(
+    comps: dict[str, dict[str, object]], c: CandidateFeatures, j: JobFeatures, direction: Direction
+) -> dict[str, list[dict[str, str]]]:
+    """The match explained point by point, each point traceable to data.
+    Candidate side: why it fits, what might be missing, what to check before applying.
+    Company side: why they fit, what to check with them, why the role might appeal to them.
+    `source` says where the evidence comes from ("profile" or "posting")."""
+    if direction == "company_to_candidate":
+        return _recruiter_detail(comps, c, j)
+    you = "You" if direction == "candidate_to_job" else "They"
+    your = "your" if direction == "candidate_to_job" else "their"
+    years = {s.name: y for s, y in c.skills.values()}
+    sk = comps["skills"]
+    fits: list[dict[str, str]] = []
+    missing: list[dict[str, str]] = []
+    check: list[dict[str, str]] = []
+
+    for name in cast(list[str], sk.get("matched", []))[:4]:
+        y = years.get(name)
+        quote = f"{name}, {y:g} yrs" if y else name
+        fits.append(_point(f"{you} list {name}, which the role asks for.", "profile", quote))
+    ex = comps["experience"]
+    lo, hi = ex.get("required_min"), ex.get("required_max")
+    cy = float(cast(float, ex.get("candidate_years") or 0))
+    if lo is not None or hi is not None:
+        rng = (
+            f"{lo:g}\u2013{hi:g} years"
+            if lo is not None and hi is not None
+            else f"{(lo or 0):g}+ years"
+        )
+        if float(cast(float, ex["score"])) >= 0.8:
+            fits.append(_point(f"{cy:g} years of experience fits the {rng} asked.", "posting", rng))
+        else:
+            missing.append(
+                _point(f"The role asks for {rng}; {your} profile shows {cy:g}.", "posting", rng)
+            )
+    loc = comps["location"]
+    if float(cast(float, loc["score"])) >= 0.75:
+        fits.append(_point(str(loc["reason"]) + "."))
+    elif loc.get("reason") == "Location not specified":
+        check.append(_point("The posting doesn't say where the role is based."))
+    elif float(cast(float, loc["score"])) <= 0.4:
+        missing.append(_point(str(loc["reason"]) + "."))
+    role = comps["role"]
+    if float(cast(float, role["score"])) >= 0.7 and c.recent_titles:
+        fits.append(
+            _point(f"{you}'ve worked as {c.recent_titles[0]}.", "profile", c.recent_titles[0])
+        )
+
+    for name in cast(list[str], sk.get("missing_required", [])):
+        missing.append(
+            _point(
+                f"{name} is required, and {your} profile doesn't list it.",
+                "posting",
+                f"Required: {name}",
+            )
+        )
+    for p in cast(list[dict[str, str]], sk.get("partial", [])):
+        missing.append(
+            _point(
+                f"{p['skill']} is asked for; {you.lower()} have {p['via']}, a related skill.",
+                "profile",
+                p["via"],
+            )
+        )
+    for name in cast(list[str], sk.get("missing_preferred", [])):
+        missing.append(
+            _point(
+                f"{name} is a nice-to-have that {your} profile doesn't list.",
+                "posting",
+                f"Nice to have: {name}",
+            )
+        )
+
+    for d in cast(list[dict[str, str]], comps["preferences"].get("details", [])):
+        if d["fit"] == "match" and d["name"] != "employment_type":
+            fits.append(_point(d["reason"] + "."))
+        elif d["fit"] == "mismatch":
+            missing.append(_point(d["reason"] + "."))
+        elif d["fit"] == "unknown" and d["name"] == "salary" and c.min_salary:
+            check.append(
+                _point(
+                    f"Pay isn't stated; {your} minimum is "
+                    f"{_money(c.min_salary, c.salary_currency)} a {c.salary_period}."
+                )
+            )
+    if not j.requirements:
+        check.append(
+            _point("The posting lists no specific skills; read the description for what matters.")
+        )
+    if direction == "candidate_to_job" and c.work_modes and j.work_mode not in c.work_modes:
+        check.append(
+            _point(f"The role is {j.work_mode}; {your} preference is {', '.join(c.work_modes)}.")
+        )
+    return {"fits": fits[:6], "missing": missing[:6], "check": check[:4]}
+
+
+def _recruiter_detail(
+    comps: dict[str, dict[str, object]], c: CandidateFeatures, j: JobFeatures
+) -> dict[str, list[dict[str, str]]]:
+    """For a recruiter's shortlist: evidence of fit, what to verify, and why the role suits
+    what the candidate said they want. Built from anonymised fields only."""
+    years = {s.name: y for s, y in c.skills.values()}
+    sk = comps["skills"]
+    fits: list[dict[str, str]] = []
+    check: list[dict[str, str]] = []
+    appeal: list[dict[str, str]] = []
+
+    for name in cast(list[str], sk.get("matched", []))[:4]:
+        y = years.get(name)
+        quote = f"{name}, {y:g} yrs" if y else name
+        fits.append(_point(f"They list {name}, which the role needs.", "profile", quote))
+    ex = comps["experience"]
+    lo, hi = ex.get("required_min"), ex.get("required_max")
+    cy = float(cast(float, ex.get("candidate_years") or 0))
+    if lo is not None or hi is not None:
+        rng = (
+            f"{lo:g}\u2013{hi:g} years"
+            if lo is not None and hi is not None
+            else f"{(lo or 0):g}+ years"
+        )
+        if float(cast(float, ex["score"])) >= 0.8:
+            fits.append(
+                _point(
+                    f"{cy:g} years of experience, inside the {rng} you asked for.", "posting", rng
+                )
+            )
+        else:
+            check.append(
+                _point(f"You asked for {rng}; their profile shows {cy:g}.", "posting", rng)
+            )
+    if float(cast(float, comps["role"]["score"])) >= 0.7 and c.recent_titles:
+        fits.append(
+            _point(f"They've worked as {c.recent_titles[0]}.", "profile", c.recent_titles[0])
+        )
+
+    for name in cast(list[str], sk.get("missing_required", [])):
+        check.append(
+            _point(
+                f"Check whether they've used {name}; it isn't on their profile.",
+                "posting",
+                f"Required: {name}",
+            )
+        )
+    for p in cast(list[dict[str, str]], sk.get("partial", [])):
+        check.append(
+            _point(f"Ask how their {p['via']} carries over to {p['skill']}.", "profile", p["via"])
+        )
+    for name in cast(list[str], sk.get("missing_preferred", []))[:2]:
+        check.append(
+            _point(f"{name} is a nice-to-have they don't list.", "posting", f"Nice to have: {name}")
+        )
+
+    wanted = [t.lower() for t in c.desired_titles]
+    if any(w and (w in j.title.lower() or j.title.lower() in w) for w in wanted):
+        appeal.append(
+            _point("The title is one they say they want.", "profile", c.desired_titles[0])
+        )
+    if c.work_modes and j.work_mode in c.work_modes:
+        appeal.append(_point(f"It's {j.work_mode}, which they asked for."))
+    loc = comps["location"]
+    if float(cast(float, loc["score"])) >= 0.75 and j.work_mode != "remote":
+        appeal.append(_point(str(loc["reason"]) + "."))
+    for d in cast(list[dict[str, str]], comps["preferences"].get("details", [])):
+        if d["fit"] == "match" and d["name"] == "salary":
+            appeal.append(_point("The pay meets the minimum they set."))
+        elif d["fit"] == "match" and d["name"] == "industry":
+            appeal.append(_point(d["reason"] + "."))
+        elif d["fit"] == "mismatch":
+            check.append(_point(d["reason"] + "."))
+    return {"fits": fits[:5], "check": check[:5], "appeal": appeal[:4]}
+
+
+def gate_reason(code: str | None, c: CandidateFeatures, j: JobFeatures) -> str | None:
+    """The broken rule in words, for the 'set aside' list."""
+    if code == "dealbreaker:work_mode":
+        return f"The role is {j.work_mode}; you only want {' or '.join(c.work_modes)}."
+    if code == "dealbreaker:salary" and j.salary_max is not None and c.min_salary is not None:
+        return (
+            f"Pays up to {_money(j.salary_max, j.salary_currency)}; "
+            f"your minimum is {_money(c.min_salary, c.salary_currency)}."
+        )
+    if code == "dealbreaker:employment_type":
+        wanted = " or ".join(t.replace("_", " ") for t in c.employment_types)
+        return f"It's {j.employment_type.replace('_', ' ')}; you only want {wanted}."
+    if code == "dealbreaker:industry":
+        return f"It's in {j.company_industry}, an industry you ruled out."
+    if code == "dealbreaker:location":
+        places = ", ".join(c.preferred_countries)
+        return f"It's based in {j.country}; you only want {places} and won't relocate."
+    return {
+        "company_blocked": "You blocked this company.",
+        "dismissed": "You marked this job not interested.",
+        "job_not_published": "The job is no longer open.",
+    }.get(code or "")
 
 
 def explain(

@@ -81,7 +81,11 @@ export default async function CandidateJobPage({ params }: PageProps<"/candidate
               gated={!!match?.gated}
             />
           )}
-          {!applied && <WritingTools jobId={job.id} />}
+          {!applied && (
+            <div id="writing" className="scroll-mt-6">
+              <WritingTools jobId={job.id} />
+            </div>
+          )}
           {match && (
             <Card>
               <CardHeader>

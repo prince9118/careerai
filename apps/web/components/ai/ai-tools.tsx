@@ -4,6 +4,7 @@ import { CheckIcon, CopyIcon, SparklesIcon, TriangleAlertIcon } from "lucide-rea
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ChangeReview } from "@/components/ai/change-review";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -209,9 +210,11 @@ export function WritingTools({ jobId }: { jobId: string }) {
           </section>
         )}
 
+        {tailoring.data && <ChangeReview changes={tailoring.data.changes ?? []} />}
+
         {tailoring.data && (
           <section className="grid gap-3" aria-label="Resume suggestions">
-            <p className="font-medium">Resume suggestions</p>
+            <p className="font-medium">More suggestions</p>
             {tailoring.data.suggestions.length > 0 ? (
               <ol className="grid list-decimal gap-2 pl-4">
                 {tailoring.data.suggestions.map((s, i) => (
