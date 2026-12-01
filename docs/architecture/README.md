@@ -23,6 +23,10 @@ Related reference docs: [data model](../data-model.md) · [permissions](../permi
 
 ## The system on one page
 
+![CareerPilot architecture diagram: users, the Azure VM services, external providers and the delivery pipeline](architecture.svg)
+
+The same system as a component view:
+
 ```mermaid
 flowchart LR
     B[Browser] --> WEB

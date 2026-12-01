@@ -43,6 +43,10 @@ The demo data is synthetic and shared by everyone who uses these accounts. On th
 
 ## Architecture
 
+![CareerPilot architecture: browsers reach Caddy on an Azure VM, which proxies to Next.js; Next.js rewrites /api to FastAPI, backed by PostgreSQL + pgvector, Redis and a Celery worker; OpenAI is called only with consent under a $10/month cap; GitHub Actions tests, builds and deploys](docs/architecture/architecture.svg)
+
+Request path in short:
+
 ```mermaid
 flowchart LR
     B[Browser] --> W[Next.js 16<br/>candidate + company portals]
